@@ -70,6 +70,26 @@ const Configuracoes = (() => {
       ],
       novo: { tipo: 'ADM', ordem: 500, ativa: true }
     },
+    // Links úteis (parte 8d): a janela 🔗 do topo. A ordem é por grupo e, dentro dele, pelo número.
+    links: {
+      rot: 'Links úteis', novoRot: '+ Novo link',
+      desc: 'Os links da janela 🔗 do topo, por grupo. "Link extra" vira um segundo botão (ex.: o PDF). Para tirar da janela, desmarque "Ativo".',
+      tabela: 'links_uteis', ordens: ['grupo', 'ordem'],
+      linha: x => '<b>' + e(x.nome) + '</b><small>' + e(x.grupo) + ' · ordem ' + e(x.ordem) + (x.descricao ? ' · ' + e(x.descricao) : '') + '</small>' +
+        '<div class="dica" style="word-break:break-all">' + (x.url ? e(x.url) : 'sem link') + (x.url_extra ? ' · ' + e(x.rotulo_extra || 'extra') + ': ' + e(x.url_extra) : '') + '</div>' +
+        (x.ativa ? '' : '<div><span class="tg vm">fora da janela</span></div>'),
+      campos: [
+        { k: 'grupo', rot: 'Grupo', dica: 'Ex.: LINKS GERAIS, UTILITÁRIOS INTERNOS, UTILITÁRIOS EXTERNOS.' },
+        { k: 'nome', rot: 'Nome' },
+        { k: 'url', rot: 'Link', larg: 2, dica: 'O endereço inteiro, começando com https://' },
+        { k: 'descricao', rot: 'Descrição (aparece entre parênteses)', larg: 2 },
+        { k: 'url_extra', rot: 'Link extra (opcional)', larg: 2 },
+        { k: 'rotulo_extra', rot: 'Nome do link extra', dica: 'Ex.: PDF' },
+        { k: 'ordem', rot: 'Ordem dentro do grupo', tipo: 'num' },
+        { k: 'ativa', rot: 'Ativo (aparece na janela)', tipo: 'cb' }
+      ],
+      novo: { grupo: 'UTILITÁRIOS INTERNOS', ordem: 500, ativa: true }
+    },
     cfg: {
       rot: 'Planilhas e modelos',
       desc: 'Onde o sistema grava, quais modelos de formulário usa e alguns números da fila. Clique num grupo para abrir. Para trocar uma planilha ou modelo, cole o link do Google.',
@@ -110,7 +130,8 @@ const Configuracoes = (() => {
     if (parte === 'log') return carregarLog();
     const r = await App.tarefa(async () => {
       let q = BD.cli.from(p.tabela).select('*');
-      q = parte === 'cfg' ? q.order('grupo').order('chave') : q.order(p.ordem).order('nome');
+      if (parte === 'cfg') q = q.order('grupo').order('chave');
+      else { (p.ordens || [p.ordem]).forEach(o => { q = q.order(o); }); q = q.order('nome'); }
       const { data, error } = await q;
       if (error) throw BD.traduz(error);
       return data;
@@ -187,7 +208,8 @@ const Configuracoes = (() => {
   function cfgTipo(k) {
     if (/^MODELO_/.test(k)) return 'doc';
     if (/^ID_/.test(k)) return 'planilha';
-    if (k === 'PASTA_TEMP') return 'pasta';
+    // PASTA_TEMP, PASTA_CI, PASTA_ESTATISTICA, PASTA_DOCUMENTOS: link ou ID de pasta do Drive.
+    if (/^PASTA_/.test(k)) return 'pasta';
     if (/^ABA_/.test(k)) return 'aba';
     // Coluna do CPF e primeira linha do histórico antigo: texto curto, pode ficar vazio (usa o padrão).
     if (k === 'LEGADO_COL_CPF' || k === 'LEGADO_PRIMEIRA') return 'curto';
@@ -274,7 +296,7 @@ const Configuracoes = (() => {
     const v = novo ? Object.assign({}, p.novo) : Object.assign({}, x);
     const titulo = novo ? (p.novoRot || '+ Novo').replace(/^\+\s*/, '') : parte === 'cfg' ? cfgRotulo(x).nome : (x.nome || x.chave);
     const j = App.janela('<h2>' + e(titulo) + '</h2>' + App.formHtml(cs, v) +
-      (parte !== 'cfg' && !novo ? '<div class="dica" style="margin-top:8px">Mudar o NOME não muda os atendimentos já gravados nem a lista da planilha.</div>' : '') +
+      (parte !== 'cfg' && parte !== 'links' && !novo ? '<div class="dica" style="margin-top:8px">Mudar o NOME não muda os atendimentos já gravados nem a lista da planilha.</div>' : '') +
       '<div class="row fim"><button type="button" class="sec" data-n>Cancelar</button><button type="button" data-s>Salvar</button></div>', true);
     j.el.querySelector('[data-n]').onclick = j.fechar;
     j.el.querySelector('[data-s]').onclick = async () => {
@@ -303,6 +325,12 @@ const Configuracoes = (() => {
         if (!d.nome) return App.aviso('Preencha o nome.', 'err');
         d.nome = d.nome.toUpperCase();
         if (d.ordem === null) d.ordem = 0;
+        if (parte === 'links') {
+          d.grupo = String(d.grupo || 'LINKS').toUpperCase();
+          // Só endereço de verdade (a janela 🔗 também ignora o que não começa com http).
+          if ((d.url && !/^https?:\/\//i.test(d.url)) || (d.url_extra && !/^https?:\/\//i.test(d.url_extra)))
+            return App.aviso('O link precisa começar com https:// (copie o endereço inteiro do navegador).', 'err');
+        }
       }
       const ehPrincipal = parte === 'cfg' && x.chave === 'ID_PRINCIPAL';
       const ok = await App.tarefa(async () => {

@@ -413,6 +413,13 @@ const Atendimento = (() => {
       if (bCons) { abreForm(Number(bCons.dataset.consulta), 'CONSULTA'); return; }
       const bUni = ev.target.closest('[data-uni]');
       if (bUni) { abreForm(Number(bUni.dataset.uni), 'UNICONS'); return; }
+      const bDocs = ev.target.closest('[data-docs]');
+      if (bDocs) {
+        // O CPF do pedido (pode ser outra pessoa da família) ou o de quem está sendo atendido.
+        const x = (estado && estado.ex[Number(bDocs.dataset.docs)]) || {}, a = ativo || {};
+        Documentos.abre(x.cpf || a.cpf || '', x.nome || a.nome || '');
+        return;
+      }
       const bForm = ev.target.closest('[data-form]');
       if (bForm) { abreForm(Number(bForm.dataset.form)); return; }
       const bVer = ev.target.closest('[data-vergerado]');
@@ -443,6 +450,9 @@ const Atendimento = (() => {
       // e Consulta Unipessoal (destino UNI). Os outros formulários são a 3d.
       (m && m.formulario === 'CONSULTA' ? '<button type="button" class="sec sm" data-consulta="' + i + '" title="Abre o Formulário de Consulta">📄 Formulário de Consulta</button>' : '') +
       (m && m.destino === 'UNI' ? '<button type="button" class="sec sm" data-uni="' + i + '" title="Opcional: abre a Consulta Unipessoal">📄 Consulta Unipessoal</button>' : '') +
+      // 📎 Documentos (parte 8d): no pedido da Unipessoal, como no sistema antigo (fotos dos
+      // documentos para subir no DATAPREV, até 2 MB cada).
+      (m && m.destino === 'UNI' && typeof Documentos !== 'undefined' ? '<button type="button" class="ghost sm" data-docs="' + i + '" title="Documentos da pessoa (até 2 MB, o limite do DATAPREV)">📎 Documentos</button>' : '') +
       // os outros formulários (3d): o título vem do próprio motor
       (m && m.formulario && m.formulario !== 'CONSULTA' && m.formulario !== 'UNICONS' && typeof Form !== 'undefined' && Form.titulo(m.formulario)
         ? '<button type="button" class="sec sm" data-form="' + i + '" title="Abre ' + e(Form.titulo(m.formulario)) + '">📄 ' + e(Form.titulo(m.formulario)) + '</button>' : '') +

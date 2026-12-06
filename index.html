@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="css/telas7.css">
 <link rel="stylesheet" href="css/telas8.css">
 <link rel="stylesheet" href="css/unipessoal.css">
+<link rel="stylesheet" href="css/documentos.css">
 <!-- Aplica o tema guardado ANTES de desenhar a página (senão pisca o tema claro). A chave vira a classe do tema. -->
 <script>try { var t = localStorage.getItem('cras_tema'); var m = {escuro:'dark',sepia:'t-sepia',rose:'t-rose',descanso:'t-descanso'}; document.documentElement.className = m[t] || ''; } catch (e) {}</script>
 </head>
@@ -111,6 +112,14 @@
       <!-- ICOM (Libras), como no topo do sistema de hoje: liga o cronômetro para quem está em triagem ou em atendimento, ou lança à mão (icom.js) -->
       <button id="bIcom" class="hbtn" type="button" title="ICOM (Libras): liga o cronômetro para quem está selecionado, ou lança à mão" aria-label="ICOM (Libras)">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h3l2 5-2 1a12 12 0 0 0 7 7l1-2 5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>
+      </button>
+      <!-- Documentos da pessoa (clipe): pede o CPF e guarda fotos/PDF até 2 MB (documentos.js) -->
+      <button id="bDocs" class="hbtn" type="button" title="Documentos da pessoa (pelo CPF; até 2 MB, o limite do DATAPREV)" aria-label="Documentos da pessoa">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+      </button>
+      <!-- Links úteis (corrente): a lista vem do banco (links.js) -->
+      <button id="bLinks" class="hbtn" type="button" title="Links úteis" aria-label="Links úteis">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
       </button>
       <!-- Sugestões e bugs (lâmpada): abre a página de sugestões (sugestoes.js) -->
       <button id="bSug" class="hbtn" type="button" title="Sugestões e bugs: mande uma ideia ou avise de um problema" aria-label="Sugestões e bugs">
@@ -226,6 +235,8 @@
 <script src="js/comunicados.js"></script>
 <script src="js/anotacoes.js"></script>
 <script src="js/sugestoes.js"></script>
+<script src="js/documentos.js"></script>
+<script src="js/links.js"></script>
 <script src="js/tema.js"></script>
 <script src="js/topo.js"></script>
 <script src="js/login.js"></script>

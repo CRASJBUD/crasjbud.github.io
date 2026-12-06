@@ -414,6 +414,8 @@ const Uni = (() => {
         '<button type="button" class="sec sm" data-ed="' + i + '">✏️ Editar</button>' +
         '<button type="button" class="sec sm" data-vis="' + i + '">🏠 Lançar visita</button>' +
         '<button type="button" class="ghost sm" data-frm="' + i + '">📄 Consulta + termos</button>' +
+        // Documentos da pessoa (parte 8d), como o botão do cartão da Unipessoal antiga.
+        (soDigitos(x.cpf).length === 11 ? '<button type="button" class="ghost sm" data-doc="' + i + '" title="Documentos guardados deste CPF (até 2 MB cada)">📎 Documentos</button>' : '') +
       '</div>' +
     '</div>';
   }
@@ -422,6 +424,9 @@ const Uni = (() => {
     caixa.querySelectorAll('[data-ed]').forEach(b => { b.onclick = () => editar(itens[Number(b.dataset.ed)], 'tudo'); });
     caixa.querySelectorAll('[data-vis]').forEach(b => { b.onclick = () => editar(itens[Number(b.dataset.vis)], 'visita'); });
     caixa.querySelectorAll('[data-frm]').forEach(b => { b.onclick = () => consulta(itens[Number(b.dataset.frm)]); });
+    caixa.querySelectorAll('[data-doc]').forEach(b => {
+      b.onclick = () => { const x = itens[Number(b.dataset.doc)]; if (typeof Documentos !== 'undefined') Documentos.abre(x.cpf, x.nome); };
+    });
   }
 
   // ---------- novo cadastro: consultar o CPF primeiro ----------

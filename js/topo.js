@@ -153,6 +153,9 @@ const Topo = (() => {
         if (typeof Anotacoes !== 'undefined') Anotacoes.abre();
       });
       $('bSug').addEventListener('click', () => { menuFecha(); App.ir('sug'); });
+      // Documentos da pessoa e Links úteis (parte 8d). Sem CPF, a janela dos documentos pede.
+      $('bDocs').addEventListener('click', () => { menuFecha(); if (typeof Documentos !== 'undefined') Documentos.abre('', ''); });
+      $('bLinks').addEventListener('click', () => { menuFecha(); if (typeof Links !== 'undefined') Links.abre(); });
       // Qualquer mexida na página zera o "parado" e libera o áudio.
       ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(t => document.addEventListener(t, () => {
         ultAt = Date.now(); ultPing = 0; nPing = 0; audioLiberar();
