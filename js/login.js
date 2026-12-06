@@ -192,12 +192,14 @@ const Login = (() => {
     App.abrir(ctx);
     if (typeof Topo !== 'undefined') { Topo.desenhaConta(u); Topo.iniciar(); }
     if (typeof Fila !== 'undefined') Fila.iniciar();
+    // Boas-vindas à versão 2.0: só uma vez por pessoa (sobre.js).
+    if (typeof Sobre !== 'undefined') Sobre.boasVindas(u);
   }
 
-  // ---------- aviso da troca de sistema (07 e 08/12/2026) ----------
-  // No sistema novo cada pessoa tem uma senha nova. Nos dois primeiros dias a tela de login
-  // lembra o que fazer; depois a data passa e o aviso some sozinho (não precisa mexer no código).
-  const AVISO_LOGIN = { de: '2026-12-07', ate: '2026-12-08' };
+  // ---------- aviso da troca de sistema (06, 07 e 08/12/2026) ----------
+  // No sistema novo cada pessoa tem uma senha nova. Nesses dias a tela de login lembra o que
+  // fazer (o 06 entrou para o Irving conferir antes); depois a data passa e o aviso some sozinho.
+  const AVISO_LOGIN = { de: '2026-12-06', ate: '2026-12-08' };
   /** O dia de hoje em Brasília, 'aaaa-mm-dd' (o computador pode estar com outro fuso). */
   function hojeBr(agora) {
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora || new Date()); }
@@ -208,7 +210,10 @@ const Login = (() => {
   // ---------- começo ----------
   async function iniciar() {
     Marca.desenhar();
-    $('versao').textContent = 'versão ' + CFG.VERSAO;
+    // Embaixo do login aparece "versão 2.0"; a versão técnica da tela (CFG.VERSAO) fica no
+    // passar do mouse e na tela Sobre, para conferir se a pessoa está com a tela atualizada.
+    $('versao').textContent = 'versão ' + (typeof Sobre !== 'undefined' ? Sobre.NOME_VERSAO : CFG.VERSAO);
+    $('versao').title = 'Versão da tela: ' + CFG.VERSAO;
     $('avLogin').classList.toggle('hide', !avisoNoDia(hojeBr()));
     aplicaTema(Tema.atual());
 

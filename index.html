@@ -38,8 +38,9 @@
 
       <!-- 1) Entrar -->
       <form id="fEntrar" autocomplete="on" novalidate>
-        <!-- Aviso da troca de sistema: só aparece em 07 e 08/12/2026 (login.js, avisoLogin) -->
-        <div id="avLogin" class="msg am hide" role="status">Sua senha mudou, chame um ADM ou faça a recuperação por EMAIL.</div>
+        <!-- Aviso da troca de sistema: só aparece de 06 a 08/12/2026 (login.js, AVISO_LOGIN).
+             A tela de login é pública: nada de nome de pessoa aqui. -->
+        <div id="avLogin" class="msg am hide" role="status">O sistema migrou de plataforma. Como o sistema não sabia a sua senha, será necessária uma nova: faça o processo de recuperação ou procure um Administrador.</div>
         <div id="mEntrar" class="msg hide" role="alert"></div>
         <label for="usuario">Usuário</label>
         <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false">
@@ -143,6 +144,8 @@
         <button type="button" id="bSom"></button>
         <button type="button" id="bElo"></button>
         <div id="bTema"></div>
+        <!-- 06/12: Sobre o sistema (versão 2.0 e a mensagem de boas-vindas), sobre.js -->
+        <button type="button" id="bMenuSobre"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Sobre o sistema</button>
         <hr>
         <button type="button" data-sair><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>Sair</button>
       </div>
@@ -242,6 +245,7 @@
 <script src="js/sugestoes.js"></script>
 <script src="js/documentos.js"></script>
 <script src="js/links.js"></script>
+<script src="js/sobre.js"></script>
 <script src="js/tema.js"></script>
 <script src="js/topo.js"></script>
 <script src="js/login.js"></script>

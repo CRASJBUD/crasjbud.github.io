@@ -138,6 +138,7 @@ const Topo = (() => {
       $('bMenuCom').addEventListener('click', () => { menuFecha(); App.ir('com'); });
       $('bMenuSenha').addEventListener('click', () => { menuFecha(); Conta.trocarSenha(); });
       $('bMenuCfg').addEventListener('click', () => { menuFecha(); App.ir('usuarios'); }); // abre na 1ª parte (Usuários), como hoje
+      $('bMenuSobre').addEventListener('click', () => { menuFecha(); App.ir('sobre'); });   // Sobre o sistema (sobre.js)
       // Aviso sonoro e "Consulta ↔ descrição": o menu fica aberto (dá para ver o texto mudar).
       $('bSom').addEventListener('click', ev => { ev.stopPropagation(); toggleSom(); });
       $('bElo').addEventListener('click', ev => { ev.stopPropagation(); toggleElo(); });
