@@ -1,0 +1,247 @@
+/* =====================================================================================
+   login.js — tela de login, troca de senha obrigatória, "esqueci a senha", tema, sair.
+   E o esboço do "início" depois de entrar (a fila e o atendimento entram na parte 2).
+   ===================================================================================== */
+const Login = (() => {
+  const $ = id => document.getElementById(id);
+  let ctx = null; // o que veio do banco no entrar(): { usuario, config, hoje }
+
+  // ---------- utilidades ----------
+  function msg(id, txt, tipo) {
+    const el = $(id);
+    el.textContent = txt || '';
+    el.className = 'msg ' + (tipo || 'err') + (txt ? '' : ' hide');
+  }
+  // Enquanto espera o banco: barra no topo, botões travados (evita clique duplo) e, se quiser, a marca em "onda".
+  function ocupado(sim, comMarca) {
+    $('carreg').classList.toggle('hide', !sim);
+    document.querySelectorAll('#telaLogin button').forEach(b => { b.disabled = sim; });
+    if (comMarca !== false) Marca.modo($('marcaLogin'), sim ? 'load' : '');
+  }
+  // O olho da senha. Com a senha à mostra, o olho aparece riscado (o desenho troca, e o
+  // título também, para quem usa leitor de tela).
+  const OLHO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const OLHO_RISCADO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
+  function olho(b, ver) {
+    $(b.dataset.ver).type = ver ? 'text' : 'password';
+    b.innerHTML = ver ? OLHO_RISCADO : OLHO;
+    b.title = ver ? 'Esconder a senha' : 'Mostrar a senha';
+    b.setAttribute('aria-label', b.title);
+  }
+  function mostraForm(id) {
+    // Ao trocar de formulário, as senhas voltam a ficar escondidas.
+    document.querySelectorAll('[data-ver]').forEach(b => olho(b, false));
+    ['fEntrar', 'fTrocar', 'fEsqueci'].forEach(f => $(f).classList.toggle('hide', f !== id));
+  }
+
+  // ---------- tema (o seletor em barrinha fica no menu da conta; aqui só se aplica) ----------
+  function aplicaTema(t) { Tema.aplica(t); }
+
+  // ---------- bloqueio só na tela depois de muitos erros (o limite de verdade é o do Supabase) ----------
+  function chaveTent(l) { return 'cras_tent_' + String(l).trim().toLowerCase(); }
+  function lerTent(l) { try { return JSON.parse(localStorage.getItem(chaveTent(l)) || '{}'); } catch (e) { return {}; } }
+  function gravarTent(l, o) { try { localStorage.setItem(chaveTent(l), JSON.stringify(o)); } catch (e) { } }
+  function bloqueadoAte(l) { const o = lerTent(l); return o.ate && o.ate > Date.now() ? o.ate : 0; }
+  // Devolve quantas tentativas ainda restam (0 = acabou de bloquear).
+  function errou(l) {
+    const o = lerTent(l);
+    o.n = (o.n || 0) + 1;
+    if (o.n >= CFG.LOGIN_TENTATIVAS) { o.n = 0; o.ate = Date.now() + CFG.LOGIN_ESPERA_MIN * 60000; gravarTent(l, o); return 0; }
+    gravarTent(l, o);
+    return CFG.LOGIN_TENTATIVAS - o.n;
+  }
+  function acertou(l) { try { localStorage.removeItem(chaveTent(l)); } catch (e) { } }
+  function hora(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+  // ---------- entrar ----------
+  async function aoEntrar(ev) {
+    ev.preventDefault();
+    const l = $('usuario').value.trim(), s = $('senha').value;
+    if (!l || !s) return msg('mEntrar', 'Preencha usuário e senha.');
+    const b = bloqueadoAte(l);
+    if (b) return msg('mEntrar', 'Muitas tentativas erradas. Espere até ' + hora(b) + ' ou peça ao Adm para conferir a sua senha.');
+    msg('mEntrar', '');
+    ocupado(true);
+    try {
+      const c = await BD.entrar(l, s);
+      acertou(l);
+      $('senha').value = '';
+      abrir(c, true);
+    } catch (e) {
+      if (e.credenciais) {
+        const resta = errou(l);
+        msg('mEntrar', resta ? e.message + (resta <= 2 ? ' Restam ' + resta + ' tentativa(s).' : '')
+          : 'Muitas tentativas erradas. Espere ' + CFG.LOGIN_ESPERA_MIN + ' min ou peça ao Adm para conferir a sua senha.');
+      } else {
+        msg('mEntrar', e.message);
+      }
+    } finally {
+      ocupado(false);
+    }
+  }
+
+  // Depois do login (novo=true) ou ao reabrir a página com a sessão guardada (novo=false).
+  function abrir(c, novo) {
+    ctx = c;
+    const pref = (c.usuario && c.usuario.preferencias) || {};
+    if (pref.tema !== undefined) aplicaTema(pref.tema);
+    Sessao.iniciar(c.config, novo, venceu);
+    if (c.usuario.trocar_senha) {
+      msg('mTrocar', '');
+      mostraForm('fTrocar');
+      $('nova1').focus();
+    } else {
+      mostraApp();
+    }
+  }
+
+  // A sessão venceu (20 min parado ou 6 h): sai e volta para o login com o motivo.
+  async function venceu(m) {
+    await BD.sair();
+    voltaLogin(m, 'info');
+  }
+
+  async function sair() {
+    Sessao.parar();
+    ocupado(true, false);
+    await BD.sair();
+    ocupado(false, false);
+    voltaLogin('Você saiu do sistema.', 'info');
+  }
+
+  function voltaLogin(m, tipo) {
+    ctx = null;
+    if (typeof Fila !== 'undefined') Fila.parar();
+    if (typeof Topo !== 'undefined') Topo.menuFecha();
+    $('telaApp').classList.add('hide');
+    $('telaLogin').classList.remove('hide');
+    mostraForm('fEntrar');
+    msg('mEntrar', m || '', tipo);
+    Marca.modo($('marcaLogin'), 'intro');
+    $('usuario').focus();
+  }
+
+  // ---------- senha nova obrigatória ----------
+  function confereSenha(a, b) {
+    if (a.length < 6) return 'A senha precisa ter pelo menos 6 caracteres.';
+    if (a !== b) return 'As duas senhas não são iguais.';
+    return '';
+  }
+  async function aoTrocar(ev) {
+    ev.preventDefault();
+    const a = $('nova1').value, b = $('nova2').value, erro = confereSenha(a, b);
+    if (erro) return msg('mTrocar', erro);
+    ocupado(true);
+    try {
+      await BD.trocarSenha(a);
+      $('nova1').value = ''; $('nova2').value = '';
+      ctx.usuario.trocar_senha = false;
+      mostraApp();
+    } catch (e) {
+      msg('mTrocar', e.message);
+    } finally {
+      ocupado(false);
+    }
+  }
+
+  // ---------- esqueci a senha (pelo ajudante do Apps Script) ----------
+  let esqPasso = 'A';
+  function abreEsqueci() {
+    esqPasso = 'A';
+    $('esqUsuario').value = $('usuario').value.trim();
+    $('esqA').classList.remove('hide'); $('esqB').classList.add('hide');
+    msg('mEsqueci', CFG.AJUDANTE_URL ? '' : 'Por enquanto, peça ao Adm para redefinir a sua senha.', 'info');
+    mostraForm('fEsqueci');
+    $('esqUsuario').focus();
+  }
+  async function aoEsqueci(ev) {
+    ev.preventDefault();
+    const l = $('esqUsuario').value.trim();
+    if (!l) return msg('mEsqueci', 'Digite o seu usuário.');
+    ocupado(true);
+    try {
+      if (esqPasso === 'A') {
+        await BD.ajudante('senhaPedirCodigo', { login: l });
+        esqPasso = 'B';
+        $('esqA').classList.add('hide'); $('esqB').classList.remove('hide');
+        // Mesma mensagem com ou sem e-mail cadastrado: assim ninguém descobre quais usuários existem.
+        msg('mEsqueci', 'Se o usuário tiver e-mail cadastrado, o código foi enviado. Confira também o spam.', 'info');
+        $('esqCodigo').focus();
+      } else {
+        const cod = $('esqCodigo').value.replace(/\D/g, ''), a = $('esqNova1').value, b = $('esqNova2').value;
+        if (cod.length !== 6) { msg('mEsqueci', 'O código tem 6 números.'); return; }
+        const erro = confereSenha(a, b);
+        if (erro) { msg('mEsqueci', erro); return; }
+        await BD.ajudante('senhaComCodigo', { login: l, codigo: cod, senha: a });
+        ['esqCodigo', 'esqNova1', 'esqNova2'].forEach(i => { $(i).value = ''; });
+        $('usuario').value = l;
+        voltaLogin('Senha trocada. Entre com a senha nova.', 'ok');
+      }
+    } catch (e) {
+      msg('mEsqueci', e.message);
+    } finally {
+      ocupado(false);
+    }
+  }
+
+  // ---------- depois de entrar: o cabeçalho e as telas (app.js) ----------
+  function mostraApp() {
+    const u = ctx.usuario;
+    $('telaLogin').classList.add('hide');
+    $('telaApp').classList.remove('hide');
+    App.abrir(ctx);
+    if (typeof Topo !== 'undefined') { Topo.desenhaConta(u); Topo.iniciar(); }
+    if (typeof Fila !== 'undefined') Fila.iniciar();
+  }
+
+  // ---------- aviso da troca de sistema (07 e 08/12/2026) ----------
+  // No sistema novo cada pessoa tem uma senha nova. Nos dois primeiros dias a tela de login
+  // lembra o que fazer; depois a data passa e o aviso some sozinho (não precisa mexer no código).
+  const AVISO_LOGIN = { de: '2026-12-07', ate: '2026-12-08' };
+  /** O dia de hoje em Brasília, 'aaaa-mm-dd' (o computador pode estar com outro fuso). */
+  function hojeBr(agora) {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora || new Date()); }
+    catch (e) { const d = agora || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  }
+  function avisoNoDia(dia) { return dia >= AVISO_LOGIN.de && dia <= AVISO_LOGIN.ate; }
+
+  // ---------- começo ----------
+  async function iniciar() {
+    Marca.desenhar();
+    $('versao').textContent = 'versão ' + CFG.VERSAO;
+    $('avLogin').classList.toggle('hide', !avisoNoDia(hojeBr()));
+    aplicaTema(Tema.atual());
+
+    $('fEntrar').addEventListener('submit', aoEntrar);
+    $('fTrocar').addEventListener('submit', aoTrocar);
+    $('fEsqueci').addEventListener('submit', aoEsqueci);
+    $('bEsqueci').addEventListener('click', abreEsqueci);
+    $('bVoltar').addEventListener('click', () => voltaLogin(''));
+    document.querySelectorAll('[data-sair]').forEach(b => b.addEventListener('click', sair));
+    // Botão do olho: mostra/esconde a senha.
+    document.querySelectorAll('[data-ver]').forEach(b => b.addEventListener('click', () => {
+      olho(b, $(b.dataset.ver).type === 'password');
+    }));
+
+    if (!BD.carregou) return msg('mEntrar', 'Não deu para carregar a ligação com o banco. Confira a internet e recarregue a página.');
+    if (/COLE-AQUI/.test(CFG.SUPABASE_URL + CFG.SUPABASE_CHAVE_PUBLICA)) {
+      return msg('mEntrar', 'Falta configurar o js/config.js (endereço e chave pública do Supabase).');
+    }
+    // Ficou parado demais com a página fechada? Sai antes de reabrir.
+    const m = Sessao.venceu();
+    if (m) { Sessao.parar(); await BD.sair(); return msg('mEntrar', m, 'info'); }
+    // Sessão guardada no navegador: entra direto (sem pedir a senha de novo).
+    ocupado(true, false);
+    try {
+      const c = await BD.retomar();
+      if (c) abrir(c, false); else $('usuario').focus();
+    } catch (e) {
+      msg('mEntrar', e.message);
+    } finally {
+      ocupado(false, false);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', iniciar);
+  return { sair, hojeBr, avisoNoDia };
+})();

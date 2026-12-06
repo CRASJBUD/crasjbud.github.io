@@ -1,0 +1,9 @@
+/* =====================================================================================
+   telas7.css — PARTE 7: a aba Acompanhamento (os botões embaixo dela) e o FPGB.
+   Copiado do CSS de hoje (aparencia/estilo-atual.css: .subnav e .fsec).
+   ===================================================================================== */
+.subnav{justify-content:center}   /* botões de Acompanhamento: FPGB · Unipessoal · … */
+.fsec{border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin:10px 0}
+.fsec>b{display:block;margin-bottom:6px}
+/* CI: o selo amarelo "⚠ já na CI …" (o .tg.tri do CSS de hoje) */
+.tg.tri{background:#fff3cd;color:#8a6100}
