@@ -163,6 +163,12 @@ const Estat = (() => {
   function planilhaHtml(u) {
     const p = u.planilha;
     if (!p || !p.url) {
+      // Mês inteiro antes do início do sistema novo: os números dele estão só na planilha do
+      // sistema antigo (o banco não tem). O link aparece depois que o ajEstLigarAntigos roda.
+      const ini = u.inicio ? String(u.inicio).slice(0, 7) : '';
+      if (ini && (u.ano + '-' + p2(u.mes)) < ini) {
+        return '<p class="sub">Mês do sistema antigo: os números deste mês estão só na planilha dele, não aparecem aqui. O link da planilha aparece quando ela for ligada ao sistema.</p>';
+      }
       return '<p class="sub">A planilha deste mês ainda não existe: ela é criada na primeira cópia (às 17:30, ao finalizar o dia ou pelo botão do Adm).</p>';
     }
     const minha = p.aba !== null && p.aba !== undefined && p.aba !== '' ? linkAba(p.url, p.aba) : '';

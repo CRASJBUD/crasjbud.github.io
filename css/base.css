@@ -136,13 +136,31 @@ label.cb input{width:auto;margin:0}
 @keyframes carreg{0%{left:-40%}100%{left:100%}}
 
 /* Celular: tudo cabe na largura, sem rolagem para o lado */
+/* 06/12 (prints do celular do Irving): logo + "CRAS · Atendimento" + 7 botões passavam de
+   ~420 px num telefone de 360 px. A página ficava mais larga que a tela, o botão da conta era
+   cortado e tudo "escorregava" para o lado. Agora o título some (o logo fica), o logo encolhe e
+   os botões ficam mais justos. A barra de abas não quebra mais em 2 linhas (o "CI" descia
+   sozinho): fica numa linha que rola para o lado com o dedo. */
 @media (max-width:600px){
-  header{padding:8px 10px;gap:6px}
-  header b{font-size:14px}
-  header .hdr-r{gap:3px}
-  header .hbtn{padding:6px 7px}
+  header{padding:6px 8px;gap:4px}
+  header b{display:none}
+  .cmTopo{--w:38px;margin-right:0}
+  header .hdr-r{gap:2px;min-width:0}
+  header .hbtn{padding:5px;min-height:34px;border-radius:10px}
+  #bConta{padding:3px}
+  #bConta .ico.u{width:24px;height:24px}
   #bConta>span,#bConta>svg:last-child{display:none}
+  .menu{max-width:calc(100vw - 16px)}
+  .menu:has(#bTema){min-width:0;width:300px}
   .caixaLogin .card{padding:22px 18px}
+  main{padding:10px 10px 84px}            /* embaixo: espaço para o botão "Fila (0)" não cobrir o fim */
+  .card{padding:16px;border-radius:16px}
+  .nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .nav::-webkit-scrollbar{display:none}
+  .nav button{flex:1 0 auto;font-size:14px;padding-left:9px;padding-right:9px;min-height:38px}
+  /* rede de segurança: se alguma tela ainda passar da largura, corta em vez de a página toda
+     escorregar para o lado (clip não atrapalha as barras presas no topo) */
+  body{overflow-x:clip}
 }
 
 /* ===================================================================================
