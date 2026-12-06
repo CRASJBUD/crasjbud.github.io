@@ -17,6 +17,10 @@
 .etab td.fora{background:#f3f4f7}
 /* Linhas de fórmula (7, 15, 17, 18): calculadas na tela, cinza como no antigo. */
 .etab td.ff,.etab th.ff{background:#f3f4f7;color:#5b616b}
+/* 06/12: a coluna Total ficava branca no meio dos dias cinza (num mês antigo, todos os dias são
+   "fora" e só o Total sobrava branco, parecendo erro). Agora ela tem a cor própria, a mesma em
+   todo mês e em todo tema (usa as variáveis do tema), e uma borda à esquerda que a separa dos dias. */
+.etab th.tot,.etab td.tot{background:var(--soft);color:var(--pri2);border-left:2px solid var(--bd)}
 
 /* .etab.euTab: duas classes para valer sobre o .etab th.fix (que tem nowrap). O nome do item
    cabe em até 2 linhas e as colunas dos dias dividem o espaço (table-layout:fixed); só abaixo

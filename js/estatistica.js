@@ -109,7 +109,30 @@ const Estat = (() => {
       return;
     }
     D = r;
+    await juntaAntigos(D);
+    if (!el || !el.isConnected) return;
     desenha();
+  }
+
+  /**
+   * (06/12, sql/34) Mês com dias antes do EST_INICIO: busca os números que o ajudante copiou da
+   * planilha do sistema antigo (estat_antigo) e põe nesses dias, marcados com ant = true.
+   * Eles aparecem cinza e sem deixar digitar (quem manda neles é a planilha), mas entram nas
+   * fórmulas e no Total. Se o sql/34 ainda não rodou, a tabela fica como antes (vazia).
+   */
+  async function juntaAntigos(u) {
+    const ini = u.inicio ? String(u.inicio).slice(0, 10) : '';
+    if (!ini || isoDia(u.ano, u.mes, 1) >= ini) return;
+    let ant = {};
+    try { ant = (await BD.rpc('estat_antigo', { p_ano: u.ano, p_mes: u.mes })) || {}; }
+    catch (erro) { return; }
+    (u.dias || []).forEach(d => {
+      if (isoDia(u.ano, u.mes, d.d) >= ini) return;
+      d.ant = true;
+      d.v = ant[d.d] || ant[String(d.d)] || {};
+      d.a = {};
+    });
+    u.temAntigo = Object.keys(ant).length > 0;
   }
 
   // ---------- desenhar ----------
@@ -167,7 +190,7 @@ const Estat = (() => {
       // sistema antigo (o banco não tem). O link aparece depois que o ajEstLigarAntigos roda.
       const ini = u.inicio ? String(u.inicio).slice(0, 7) : '';
       if (ini && (u.ano + '-' + p2(u.mes)) < ini) {
-        return '<p class="sub">Mês do sistema antigo: os números deste mês estão só na planilha dele, não aparecem aqui. O link da planilha aparece quando ela for ligada ao sistema.</p>';
+        return '<p class="sub">Mês do sistema antigo: os números e o link da planilha aparecem aqui depois que ela for ligada ao sistema (ajEstLigarAntigos).</p>';
       }
       return '<p class="sub">A planilha deste mês ainda não existe: ela é criada na primeira cópia (às 17:30, ao finalizar o dia ou pelo botão do Adm).</p>';
     }
@@ -199,7 +222,7 @@ const Estat = (() => {
         (nf ? '<button type="button" class="ghost sm" id="estFds">' + (mostrarFds ? 'Esconder' : 'Mostrar') + ' fins de semana</button>' : '') +
       '</div>' +
       '<div class="etabw"><table class="etab euTab"><tr><th class="fix">Item</th>' +
-        ds.map(d => '<th class="' + (d.fds ? 'fds' : '') + '">' + p2(d.d) + '</th>').join('') + '<th>Total</th></tr>' +
+        ds.map(d => '<th class="' + (d.fds ? 'fds' : '') + '">' + p2(d.d) + '</th>').join('') + '<th class="tot">Total</th></tr>' +
         itens.map(l => {
           const tit = (l.tp === 'F' ? ' <small>(fórmula)</small>' : l.tp === 'A' ? ' <small>(auto)</small>' : '');
           return '<tr><th class="fix' + (l.tp === 'F' ? ' ff' : '') + '" title="' + e(l.dica || '') + '">' + e(l.n) + tit + '</th>' +
@@ -207,12 +230,12 @@ const Estat = (() => {
               const iso = isoDia(u.ano, u.mes, d.d), aberto = diaAberto(iso, ini, hoje);
               if (l.tp === 'F') return '<td class="ff' + (d.fds ? ' fds' : '') + '" data-f="' + l.r + '" data-d="' + d.d + '"></td>';
               const k = l.r + '_' + d.d;
-              const v = aberto ? textoCel(d.v && d.v[l.r]) : '';
+              const v = aberto || d.ant ? textoCel(d.v && d.v[l.r]) : '';
               if (!keep) orig[k] = v;
               if (orig[k] === undefined) orig[k] = v;
               const vv = keep && atual[k] !== undefined ? atual[k] : v;
               const dica = !aberto
-                ? (ini && iso < ini ? 'Antes de ' + ddmm(ini) + ': fica como está na planilha (sistema antigo).' : 'Este dia ainda não chegou.')
+                ? (ini && iso < ini ? 'Antes de ' + ddmm(ini) + ': número copiado da planilha do sistema antigo (para corrigir, corrija na planilha).' : 'Este dia ainda não chegou.')
                 : l.tp === 'A'
                   ? 'Automático: ' + String(Number(d.a && d.a[l.r]) || 0) + (l.r === 23 ? ' (o que você digitar a mais é somado)' : '') +
                     '. Apague e salve para voltar ao automático.'
@@ -221,7 +244,7 @@ const Estat = (() => {
                 '<input class="estI' + (vv !== orig[k] ? ' mud' : '') + '" data-r="' + l.r + '" data-d="' + d.d + '" inputmode="numeric" maxlength="4"' +
                 ' value="' + e(vv) + '"' + (aberto ? '' : ' disabled') + (dica ? ' title="' + e(dica) + '"' : '') + '></td>';
             }).join('') +
-            '<td><b data-t="' + l.r + '"></b></td></tr>';
+            '<td class="tot' + (l.tp === 'F' ? ' ff' : '') + '"><b data-t="' + l.r + '"></b></td></tr>';
         }).join('') +
       '</table></div>';
 
@@ -260,7 +283,8 @@ const Estat = (() => {
       return dia && dia.v ? Number(dia.v[r]) || 0 : 0;
     };
     const ini = D.inicio ? String(D.inicio).slice(0, 10) : '', hoje = D.hoje ? String(D.hoje).slice(0, 10) : '';
-    const abertos = (D.dias || []).filter(d => diaAberto(isoDia(D.ano, D.mes, d.d), ini, hoje));
+    // Os dias do sistema antigo (d.ant, copiados da planilha) também entram nas fórmulas e no Total.
+    const abertos = (D.dias || []).filter(d => d.ant || diaAberto(isoDia(D.ano, D.mes, d.d), ini, hoje));
     caixa.querySelectorAll('td[data-f]').forEach(td => {
       const r = Number(td.dataset.f), d = Number(td.dataset.d);
       const aberto = abertos.some(x => x.d === d);
