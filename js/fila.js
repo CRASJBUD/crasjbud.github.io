@@ -118,6 +118,8 @@ const Fila = (() => {
     ['certidoes', 'Certidões', 'Pedidos · chegada · entrega', 'Cert.', 'cert'],
     // O DSF concluído/situação saiu daqui: agora fica em Acompanhamento (só técnicos).
     ['icom', 'ICOM', 'Ligações em Libras do mês', 'ICOM', 'phone'],
+    // 06/12 (Irving): a aba Legado procura no histórico antigo (planilha anterior).
+    ['legado', 'Legado', 'Atendimentos antigos (planilha anterior)', 'Leg.', 'hist'],
     ['formularios', 'Formulários', 'Gerados pelo sistema · gerar avulso', 'Form.', 'file']
   ];
   /** Os itens do Histórico que este usuário vê. */

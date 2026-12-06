@@ -393,6 +393,102 @@ const Uni = (() => {
     ligaItens(caixa, D.itens);
   }
 
+  // ---------- Formulário de Campo e formulários já gerados (os botões do cartão antigo) ----------
+
+  /** O nome bonito de um tipo do histórico (o Form.titulo cobre os formulários do motor). */
+  const TIT_FORM = { UNIFORM: 'Formulário Unipessoal (antigo)', RELMES: 'Relatórios do mês' };
+  const SO_HIST_FORM = { UNIFORM: 1, RELMES: 1 };
+  function tituloForm(t) {
+    if (typeof Form !== 'undefined' && Form.titulo && Form.titulo(t)) return Form.titulo(t);
+    return TIT_FORM[t] || t;
+  }
+
+  /** 📝 Formulário de Campo a partir da linha (marca 2.1 Unipessoal / 2.2 Averiguação). */
+  function campo(x) {
+    if (!x) return;
+    if (typeof Form === 'undefined' || !Form.abrir) return App.aviso('Os formulários não carregaram. Recarregue a página.', 'err');
+    Form.abrir({
+      form: 'CAMPO', demanda: null, atendimento_id: null,
+      pessoa: { nome: x.nome, cpf: x.cpf }, desc: '', extra: {},
+      uni: x.aba !== 'AVER', aver: x.aba === 'AVER',
+      aoDescricao: () => { }
+    });
+  }
+
+  /** 📂 Os formulários já gerados desta pessoa (pelo CPF ou pelo nome), com imprimir e editar. */
+  async function listaFormularios(x) {
+    if (!x) return;
+    const cpf = soDigitos(x.cpf);
+    const termo = cpf.length === 11 ? cpf : T(x.nome);
+    if (termo.replace(/\W/g, '').length < 3) return App.aviso('Esta linha não tem CPF nem nome para buscar os formulários.', 'err');
+    const j = App.janela('', true, true);
+    j.el.innerHTML = '<p class="sub"><span class="spin"></span>Procurando os formulários…</p>';
+    let r;
+    try {
+      r = await BD.rpc('formulario_listar', { p_termo: termo, p_area: '', p_tipo: '', p_de: null, p_ate: null, p_servidor: '' });
+    } catch (err) {
+      j.fechar();
+      return App.aviso((err && err.message) || String(err), 'err');
+    }
+    const itens = (r && r.itens) || [];
+    j.el.innerHTML =
+      '<div class="row"><h2 style="margin:0;flex:1">Formulários de ' + e(x.nome || termo) + '</h2>' +
+        '<button type="button" class="ghost" data-x>✕</button></div>' +
+      '<p class="sub">🖨 Imprimir de novo monta outra vez com os dados guardados; ✏️ Editar abre já preenchido para corrigir na visita (gerar de novo cria um formulário novo).</p>' +
+      (itens.length ? itens.map((y, i2) => itemForm(y, i2)).join('') : '<p class="sub">Nenhum formulário gerado para esta pessoa.</p>');
+    j.el.querySelector('[data-x]').onclick = () => j.fechar();
+    j.el.querySelectorAll('[data-imp]').forEach(b => {
+      b.onclick = () => { const y = itens[Number(b.dataset.imp)]; if (y) imprimirForm(b, y); };
+    });
+    j.el.querySelectorAll('[data-edit]').forEach(b => {
+      b.onclick = () => { const y = itens[Number(b.dataset.edit)]; if (y) editarForm(b, y, j); };
+    });
+  }
+
+  function itemForm(y, i2) {
+    return '<div class="pr" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' +
+      '<div style="flex:1;min-width:180px"><b>' + e(tituloForm(y.tipo)) + '</b><br>' +
+        '<small>' + e(y.em) + (y.servidor_nome ? ' · ' + e(y.servidor_nome) : '') +
+        ' · ' + e(y.cpf || 'sem CPF') + '</small></div>' +
+      (y.tem_dados ? '<button type="button" class="sec sm" data-imp="' + i2 + '">🖨 Imprimir de novo</button>' : '') +
+      (y.tem_dados && !SO_HIST_FORM[y.tipo] ? '<button type="button" class="sec sm" data-edit="' + i2 + '">✏️ Editar</button>' : '') +
+      (/^https:\/\//i.test(y.pdf_antigo || '') ? '<a class="abrir" href="' + e(y.pdf_antigo) + '" target="_blank" rel="noopener">↗ PDF antigo</a>' : '') +
+      '</div>';
+  }
+
+  async function imprimirForm(b, y) {
+    const txt = b.innerHTML;
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    try {
+      const r = await BD.ajudante('formGerar', { id: y.id });
+      if (r) Form.mostrarPdf(r, tituloForm(y.tipo) + ' · ' + y.nome);
+    } catch (err) {
+      App.aviso((err && err.message) || String(err), 'err');
+    } finally {
+      if (b.isConnected) { b.disabled = false; b.innerHTML = txt; }
+    }
+  }
+
+  async function editarForm(b, y, j) {
+    const txt = b.innerHTML;
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    try {
+      const r = await BD.rpc('formulario_carregar', { p_id: y.id });
+      if (!r || !r.tipo) return App.aviso('Formulário não encontrado.', 'err');
+      j.fechar();
+      Form.abrir({
+        form: r.tipo, demanda: r.demanda || tituloForm(r.tipo), atendimento_id: null,
+        pessoa: { nome: r.nome, cpf: r.cpf }, desc: '', extra: {},
+        editar: { f: r.f, p: r.p, comp: r.comp, em: y.em },
+        aoGerar: () => { }, aoDescricao: () => { }
+      });
+    } catch (err) {
+      App.aviso((err && err.message) || String(err), 'err');
+    } finally {
+      if (b.isConnected) { b.disabled = false; b.innerHTML = txt; }
+    }
+  }
+
   function itemHtml(x, i) {
     const ms = membros5(x.membros).filter(m => m.nome);
     const tags = [x.bairro, x.situacao, x.atualizacao, x.motivo].filter(T).map(t => '<span class="tg">' + e(t) + '</span>').join(' ') +
@@ -414,6 +510,8 @@ const Uni = (() => {
         '<button type="button" class="sec sm" data-ed="' + i + '">✏️ Editar</button>' +
         '<button type="button" class="sec sm" data-vis="' + i + '">🏠 Lançar visita</button>' +
         '<button type="button" class="ghost sm" data-frm="' + i + '">📄 Consulta + termos</button>' +
+        '<button type="button" class="ghost sm" data-campo="' + i + '" title="Formulário de Campo da entrevista domiciliar, já preenchido com os dados desta pessoa">📝 Formulário de Campo</button>' +
+        '<button type="button" class="ghost sm" data-forms="' + i + '" title="Formulários já gerados para esta pessoa (pelo CPF): imprimir de novo ou editar">📂 Formulários</button>' +
         // Documentos da pessoa (parte 8d), como o botão do cartão da Unipessoal antiga.
         (soDigitos(x.cpf).length === 11 ? '<button type="button" class="ghost sm" data-doc="' + i + '" title="Documentos guardados deste CPF (até 2 MB cada)">📎 Documentos</button>' : '') +
       '</div>' +
@@ -424,6 +522,12 @@ const Uni = (() => {
     caixa.querySelectorAll('[data-ed]').forEach(b => { b.onclick = () => editar(itens[Number(b.dataset.ed)], 'tudo'); });
     caixa.querySelectorAll('[data-vis]').forEach(b => { b.onclick = () => editar(itens[Number(b.dataset.vis)], 'visita'); });
     caixa.querySelectorAll('[data-frm]').forEach(b => { b.onclick = () => consulta(itens[Number(b.dataset.frm)]); });
+    caixa.querySelectorAll('[data-campo]').forEach(b => {
+      b.onclick = () => { const x = itens[Number(b.dataset.campo)]; if (x) campo(x); };
+    });
+    caixa.querySelectorAll('[data-forms]').forEach(b => {
+      b.onclick = () => { const x = itens[Number(b.dataset.forms)]; if (x) listaFormularios(x); };
+    });
     caixa.querySelectorAll('[data-doc]').forEach(b => {
       b.onclick = () => { const x = itens[Number(b.dataset.doc)]; if (typeof Documentos !== 'undefined') Documentos.abre(x.cpf, x.nome); };
     });

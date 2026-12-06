@@ -1,0 +1,44 @@
+/* =====================================================================================
+   telas9.css — PARTE 9: o que as telas novas precisam além do CSS que já existe.
+   Aqui: a lista e a janela da Condicionalidade (9a); Casos de rede, Relatórios do mês e
+   os botões do cartão da Unipessoal entram nas próximas entregas (9b, 9c, 9d).
+   O resto usa o que já está em base.css (card, row, acs, slot, g2), formularios.css
+   (filtroL, chips-f), fila.css e dia.css (.tg, .tg.pf), telas8.css (.tg.cond).
+   ===================================================================================== */
+
+/* ---------- Condicionalidade (9a): os cartões das famílias ---------- */
+.cdIt{border:1px solid var(--bd);border-radius:14px;padding:9px 11px;margin-bottom:8px;background:var(--card);cursor:pointer}
+.cdIt:hover{background:var(--soft)}
+.cdIt .row{gap:6px;align-items:center}
+.cdIt small{overflow-wrap:anywhere}
+/* o aviso do "a planilha venceu": o campo não foi gravado */
+.cdCf{margin-top:6px;padding:5px 8px;border-radius:8px;background:#fff4c9;border:1px solid #ecd27a;color:#6b4c00;font-size:12.5px}
+
+/* ---------- A janela de edição: o cartão de leitura e a data + hora ---------- */
+.cdFixo{display:flex;flex-wrap:wrap;gap:4px 14px;background:var(--soft);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin:4px 0 10px;font-size:.92em;line-height:1.35;position:sticky;top:0;z-index:2}
+.cdFixo small{display:block;font-size:.72em;opacity:.7;text-transform:uppercase;letter-spacing:.02em}
+.cdFixo span{min-width:0;overflow-wrap:anywhere}
+.cdDH{display:flex;gap:6px;flex-wrap:nowrap;align-items:center}
+.cdDH input[type="time"]{max-width:130px}
+
+/* ---------- A convocação: a lista de famílias para marcar ---------- */
+.cdCvL{max-height:46vh;overflow:auto;border:1px solid var(--bd);border-radius:10px;padding:6px 8px;margin:6px 0}
+.cdCvL .ck{align-items:flex-start}
+
+/* ---------- A lista de presença: um botão por dia ---------- */
+.cdPdfs{display:grid;gap:8px;margin:6px 0}
+.cdPdfs button{justify-content:flex-start}
+
+/* ---------- Casos de rede (9b): a tabela das estatísticas ---------- */
+.crEst th.fix{min-width:150px}
+.crEst th,.crEst td{padding:3px 6px}
+.crEst tr:last-child th,.crEst tr:last-child td{background:#f6f7f9;font-weight:700}
+
+/* ---------- Relatórios do mês (9c): as linhas de número e a janela ---------- */
+.relG{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+@media(max-width:760px){.relG{grid-template-columns:1fr}}
+.relL{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f0f1f5}
+.relL>span{flex:1;min-width:0;font-size:13.5px;line-height:1.25}
+.relL>small{font-size:11px;color:var(--mut);white-space:nowrap}
+.relL input{width:74px;text-align:right;margin:0;padding:4px 6px}
+.relL.relD input{background:#fff8d9}

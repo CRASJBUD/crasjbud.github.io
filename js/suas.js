@@ -122,12 +122,17 @@ const Suas = (() => {
   function desenha() {
     const D = S.d, L = D.listas || {};
     const tecs = (L.tecnico || []).slice();
+    const u = (App.ctx() || {}).usuario || {};
+    const podeCmp = !!u.adm || ((u.funcoes || []).indexOf('CASOS') >= 0);
 
     el.innerHTML =
       '<div class="card">' +
         '<div class="row">' +
           '<h2 style="margin:0;flex:1">Prontuários SUAS <small>(' + D.geral + ')</small></h2>' +
           '<button type="button" class="ok sm" id="suNovo">＋ Novo prontuário</button>' +
+          (podeCmp
+            ? '<button type="button" class="sec sm" id="suCmp" title="Escreve uma aba provisória na planilha dos Casos de rede comparando os nomes (pode apagar depois)">Comparar com a Casos de rede</button>'
+            : '') +
         '</div>' +
         (D.geral === 0
           ? '<p class="sub" style="color:#b00020">Os prontuários ainda não foram importados. ' +
@@ -146,6 +151,7 @@ const Suas = (() => {
           '</select>' +
         '</div>' +
         '<div class="chips-f" id="suSt"></div>' +
+        '<div id="suCmpOut"></div>' +
         '<div id="suL"></div>' +
       '</div>';
 
@@ -154,6 +160,7 @@ const Suas = (() => {
 
     const q = s => el.querySelector(s);
     q('#suNovo').onclick = () => editar(null);
+    if (q('#suCmp')) q('#suCmp').onclick = function () { comparar(this); };
     const inp = q('#suQ');
     const pegaQ = () => (inp && inp.isConnected ? inp.value : S.q);
     let t = null;
@@ -168,6 +175,30 @@ const Suas = (() => {
       focarQ = false;
       const i = el.querySelector('#suQ');
       if (i) { i.focus(); if (i.setSelectionRange) i.setSelectionRange(i.value.length, i.value.length); }
+    }
+  }
+
+  /** Compara o SUAS com a Casos de rede (aba provisória na planilha dos casos; Adm ou CASOS). */
+  async function comparar(btn) {
+    const ok = await App.confirmar('Comparar o SUAS com a Casos de rede? O sistema escreve uma aba provisória na planilha dos casos (pode apagar depois).', 'Comparar');
+    if (!ok) return;
+    const txt = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>Comparando…';
+    try {
+      const r = await BD.ajudante('suasComparar', {});
+      const out = el.querySelector('#suCmpOut');
+      if (r && out) {
+        out.innerHTML = '<div class="pr" style="margin:8px 0">Comparação pronta: <b>' + e(r.ambos) +
+          '</b> em ambos (' + e(r.diferentes) + ' com status diferente) · <b>' + e(r.soSuas) +
+          '</b> ativos só no SUAS · <b>' + e(r.soCr) + '</b> só na Casos de rede. ' +
+          '<a class="abrir" href="' + e(r.url) + '" target="_blank" rel="noopener">↗ Abrir a aba provisória</a></div>';
+        App.aviso('Comparação pronta.', 'ok');
+      }
+    } catch (err) {
+      App.aviso((err && err.message) || String(err), 'err');
+    } finally {
+      if (btn.isConnected) { btn.disabled = false; btn.innerHTML = txt; }
     }
   }
 

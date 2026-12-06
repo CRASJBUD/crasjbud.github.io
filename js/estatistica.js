@@ -131,6 +131,7 @@ const Estat = (() => {
         ((u.adm || u.pdf)
           ? '<div class="row acW">' +
               (u.adm ? '<button type="button" class="sec" id="estMandar" title="O ajudante escreve o mês na planilha em até 1 minuto (no horário de expediente)">Mandar para a planilha agora</button>' : '') +
+              (u.adm ? '<button type="button" class="sec" id="estRel" title="Abre os relatórios do mês escolhido acima (RMA, Acompanhamento, Benefícios e Famílias incluídas)">📑 Relatórios do mês (RMA)</button>' : '') +
               (u.pdf ? '<button type="button" class="sec" id="estPdf" title="Uma página por aba (cada pessoa + TOTAL), como impressão da planilha">📄 PDF do mês (todas as abas)</button><span id="estPdfL"></span>' : '') +
             '</div>'
           : '') +
@@ -150,6 +151,10 @@ const Estat = (() => {
     };
     $('estSalvar').onclick = () => salvar($('estSalvar'));
     if ($('estMandar')) $('estMandar').onclick = () => mandar($('estMandar'));
+    if ($('estRel')) $('estRel').onclick = () => {
+      if (typeof Relatorios !== 'undefined') Relatorios.abrir(u.ano, u.mes);
+      else App.aviso('Os relatórios do mês não carregaram. Recarregue a página.', 'err');
+    };
     if ($('estPdf')) $('estPdf').onclick = () => pdf($('estPdf'));
     tabela(false);
   }

@@ -96,6 +96,13 @@ const Usuarios = (() => {
       return '<label class="cb"><input type="checkbox" data-fun="' + f[0] + '"' + ((v.funcoes || []).indexOf(f[0]) >= 0 ? ' checked' : '') + (travar ? ' disabled' : '') + '> ' + e(f[1]) + '</label>';
     }).join('');
     const ativoTrava = !pode || (alvo && (alvo.nivel === 'MASTER' || alvo.id === u.id));
+    // Excluir usuário: só Master/GERADM, nunca a si mesmo nem o Master (o cadastro fica
+    // desativado; a conta de acesso é apagada). É a função GERADM do sistema antigo.
+    const podeExcluir = !novo && pode && geraAdm() && alvo.id !== u.id && alvo.nivel !== 'MASTER';
+    const exclusao = podeExcluir
+      ? '<div class="row" style="margin-top:6px"><button type="button" class="lnk" id="uExcluir" style="color:#c62828" ' +
+        'title="Apaga a conta de acesso e desativa o cadastro (o nome nos atendimentos e no log continua)">🗑 Excluir usuário</button></div>'
+      : '';
     let rodape = '';
     if (novo) {
       rodape = '<label for="uSenha">Senha provisória</label><div class="row"><input id="uSenha" class="cresce" autocomplete="off" style="margin:0">' +
@@ -110,7 +117,7 @@ const Usuarios = (() => {
     const j = App.janela('<h2>' + (novo ? 'Novo usuário' : e(alvo.nome)) + '</h2>' + App.formHtml(cs, v) +
       '<h3>Funções específicas</h3><div class="cbs">' + fun + '</div>' +
       '<label class="cb"><input type="checkbox" id="uAtivo"' + (v.ativo ? ' checked' : '') + (ativoTrava ? ' disabled' : '') + '> Ativo (pode entrar no sistema)</label>' +
-      rodape +
+      rodape + exclusao +
       '<div class="row fim"><button type="button" class="sec" data-n>' + (pode ? 'Cancelar' : 'Fechar') + '</button>' +
       (pode ? '<button type="button" data-s>Salvar</button>' : '') + '</div>', true);
     const q = s => j.el.querySelector(s);
@@ -118,6 +125,7 @@ const Usuarios = (() => {
     if (q('#uGerar')) q('#uGerar').onclick = () => { q('#uSenha').value = senhaProvisoria(); };
     if (q('#uConta')) q('#uConta').onclick = () => { j.fechar(); criarConta(alvo); };
     if (q('#uRedef')) q('#uRedef').onclick = () => { j.fechar(); redefinir(alvo); };
+    if (q('#uExcluir')) q('#uExcluir').onclick = () => excluir(alvo, j);
     if (!pode) return;
     q('[data-s]').onclick = async () => {
       let d;
@@ -211,6 +219,22 @@ const Usuarios = (() => {
       await carregar();
       if (ok) mostraAcesso(alvo.login, s, 'Senha redefinida');
     });
+  }
+
+  /** Excluir (função GERADM): apaga a conta de acesso e desativa o cadastro. Nunca apaga a linha. */
+  async function excluir(alvo, j) {
+    const ok = await App.confirmar(
+      'Excluir o usuário ' + alvo.nome + ' (' + alvo.login + ')? A conta de acesso é apagada e o cadastro fica DESATIVADO. ' +
+      'O nome nos atendimentos, formulários e no log continua; não dá para desfazer pela tela.',
+      'Excluir usuário', true);
+    if (!ok) return;
+    if (!(await Conta.pedirSenha('Confirme com a sua senha', 'Para excluir ' + alvo.nome + ', digite a SUA senha.'))) return;
+    const r = await App.tarefa(() => BD.ajudante('excluirConta', { id: alvo.id }));
+    if (r) {
+      j.fechar();
+      App.aviso(r.mensagem || 'Usuário excluído.', 'ok');
+      await carregar();
+    }
   }
 
   // menu: false = fora da barra de abas; abre pelo menu da conta → Configurações (1ª parte, como hoje).
