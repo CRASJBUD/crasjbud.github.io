@@ -1,0 +1,43 @@
+/* unipessoal.css — PARTE 8c-2: a tela da Unipessoal (Acompanhamento → Unipessoal).
+   A grade .uniG/.uc já existe em atendimento.css (é a mesma do pedido de visita);
+   aqui ficam só as peças próprias desta tela, copiadas do estilo do sistema antigo. */
+
+/* Abas Unipessoal | Averiguação no topo do cartão */
+.uniAbas{display:flex;gap:6px}
+.uniAbas button{margin:0}
+
+/* Cartão de cada linha */
+.uniIt{border-top:1px solid var(--bd);padding:10px 0}
+.uniIt:first-child{border-top:0}
+.uniAcs{margin-top:6px;justify-content:flex-start}
+.uniAcs button{margin:0}
+
+/* Aviso de conflito (a planilha venceu) e cadastro novo indo para a planilha */
+.uniConf{margin-top:6px;border-color:#e0b100;background:#fff8dc;color:#6b5400}
+.uniNovoP{margin:0 0 8px}
+
+/* Modo visita compacto: o topo como texto + a canetinha que abre tudo */
+.ucT{font-size:14px;line-height:1.3;overflow-wrap:anywhere;white-space:pre-wrap;min-height:18px}
+.uniTx{background:var(--soft)}
+.uniTx .uc{padding:4px 10px}
+.ucPen{position:absolute;right:4px;top:2px;z-index:1;margin:0}
+
+/* Cadastro novo: a visita recolhida */
+.uniVisD{margin-top:12px;border:1px solid var(--bd);border-radius:12px;padding:8px 12px}
+.uniVisD summary{cursor:pointer;font-weight:700}
+.uc label small{font-size:inherit;font-weight:400;text-transform:none}
+
+/* Moradores 2 a 6 (Averiguação) */
+.uniMb{width:100%;border-collapse:collapse;margin-top:6px}
+.uniMb th{font-size:11px;text-transform:uppercase;color:var(--mut);text-align:left;padding:2px 4px}
+.uniMb td{padding:2px 4px}
+.uniMb td:first-child{width:22px;color:var(--mut);text-align:center}
+.uniMb input{margin:0}
+
+@media (max-width:600px){
+  .uniG{grid-template-columns:1fr 1fr}
+  .uc.s3{grid-column:span 2}
+  .uniMb thead{display:none}
+  .uniMb tr{display:grid;grid-template-columns:22px 1fr 1fr;gap:4px;margin-bottom:8px}
+  .uniMb td:nth-child(2){grid-column:span 2}
+}
