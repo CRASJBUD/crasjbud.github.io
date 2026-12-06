@@ -41,3 +41,41 @@
   .uniMb tr{display:grid;grid-template-columns:22px 1fr 1fr;gap:4px;margin-bottom:8px}
   .uniMb td:nth-child(2){grid-column:span 2}
 }
+
+/* ===== Parte 8c-3: o relatório geral (aba 📊 Relatório), com o desenho do antigo ===== */
+.tg.rev{background:#111;color:#fff;border-radius:5px;letter-spacing:.03em}
+.urLk{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.urLk:hover{color:var(--pri2)}
+.urGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0 4px}.urGrid2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.urCard{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px 16px;box-shadow:var(--sh)}.urVazio{opacity:.6}
+.urNome{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.urNome.urLk{text-decoration:none}.urNome.urLk:hover{color:var(--pri2);text-decoration:underline dotted}
+.urPc{font-size:38px;font-weight:800;line-height:1.1;margin-top:4px;color:var(--tx)}.urPc small{font-size:20px;font-weight:700;color:var(--mut);margin-left:2px}
+.urBar{height:10px;border-radius:999px;background:var(--soft);overflow:hidden;margin:8px 0 10px}.urBar i{display:block;height:100%;border-radius:999px;background:var(--ok)}
+.urNums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px;color:var(--mut)}
+.urNums>span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}.urNums b{color:var(--tx);font-size:18px}
+.urNumsL{grid-template-columns:repeat(5,minmax(0,1fr));margin:10px 0 4px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 14px}
+.urTabW{overflow:auto;border:1px solid var(--bd);border-radius:14px;background:var(--card)}
+.urTab{width:100%;border-collapse:collapse;font-size:14px}
+.urTab th,.urTab td{padding:8px 12px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+.urTab tr:last-child th,.urTab tr:last-child td{border-bottom:0}
+.urTab tr:first-child th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);background:var(--soft)}
+.urTab th .stt{display:inline-flex;align-items:center;gap:8px;font-weight:600;background:none}
+.urTab tr.urFin th .stt{color:var(--mut)}
+.urCel{display:flex;align-items:center;gap:8px;min-width:120px}.urCel b{min-width:42px;text-align:right}
+.urCel.urCelS{min-width:0;justify-content:flex-end}.urCelS b{min-width:0}
+.urTabC th,.urTabC td{padding:6px 8px}.urTabC .urCel{min-width:70px}.urTabC td:first-of-type{white-space:normal}
+.urMini{flex:1;height:6px;border-radius:999px;background:var(--soft);overflow:hidden}.urMini i{display:block;height:100%;border-radius:999px;background:var(--pri)}
+.urFin .urMini i{background:var(--ok)}.urZero{color:var(--mut)}
+.urChip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:600;color:var(--tx);margin:0 6px 6px 0}.urChip b{color:var(--pri2)}
+/* A lista de quem está num número */
+.urHd{position:sticky;top:calc(var(--hh, 0px) + var(--nh, 0px));z-index:3;background:var(--card);padding-bottom:10px;border-bottom:1px solid var(--bd)}
+.urSt{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.urSt button{justify-content:flex-start;text-align:left;margin:0;width:100%}.urSt .bol{margin-right:4px}
+.urIt{display:grid;grid-template-columns:minmax(0,1fr) 200px 150px 118px;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--bd)}
+.urIn b{display:block}.urIn small{display:block;margin-top:2px}.urIs .stt{white-space:nowrap}
+.urItg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-start}.urItg>*{margin:0}
+.urIb{text-align:right}.urIb button{width:100%;margin:0;padding-left:6px;padding-right:6px}
+@media (max-width:700px){
+  .urIt{grid-template-columns:minmax(0,1fr) auto}.urIs,.urItg{grid-column:1}
+  .urNumsL{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

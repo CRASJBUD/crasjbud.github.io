@@ -11,7 +11,8 @@
      • abrir esta tela pede ao ajudante uma cópia nova (no máximo 1 vez por minuto) e há o
        botão "↻ Ler a planilha de novo";
      • todos os perfis usam; nenhuma linha é apagada pela tela.
-   O relatório (Geral/Revisão/Visitas obrigatórias) e o PDF do formulário da visita vêm na 8c-3.
+   O relatório (Geral/Revisão/Visitas obrigatórias) é a aba "📊 Relatório", feita em
+   unipessoal-relatorio.js (parte 8c-3); ele usa Uni.editar e Uni.novoCom daqui.
    ===================================================================================== */
 const Uni = (() => {
   const e = App.esc;
@@ -199,14 +200,13 @@ const Uni = (() => {
     eu = (ctx && ctx.usuario) || null;
     S.d = null; S.cpfRes = null;
     desenha();
-    carregaListas();
-    if (S.buscou) busca();
+    if (S.aba !== 'REL') { carregaListas(); if (S.buscou) busca(); }
     recopiar(null, true);
   }
 
   async function carregaListas() {
     const aba = S.aba;
-    if (S.listas[aba]) return;
+    if (aba === 'REL' || S.listas[aba]) return;
     try {
       S.listas[aba] = await BD.rpc('uni_listas', { p_aba: aba }) || {};
       if (el && el.isConnected && S.aba === aba) desenhaFiltros();
@@ -228,7 +228,10 @@ const Uni = (() => {
       const r = await BD.ajudante('alertasRecopiar');
       if (!mudo && r && r.aviso) App.aviso(r.aviso, 'ok');
       delete S.listas.UNI; delete S.listas.AVER;
-      if (el && el.isConnected) { carregaListas(); if (S.buscou) busca(); }
+      if (el && el.isConnected) {
+        if (S.aba === 'REL') { if (typeof UniRel !== 'undefined') UniRel.recarrega(); }
+        else { carregaListas(); if (S.buscou) busca(); }
+      }
     } catch (err) {
       if (!mudo) App.aviso((err && err.message) || String(err), 'err');
     } finally {
@@ -237,17 +240,44 @@ const Uni = (() => {
     }
   }
 
+  /** As abas do topo (Unipessoal | Averiguação | 📊 Relatório) e o botão ↻. */
+  function topoHtml() {
+    return '<div class="row">' +
+        '<h2 style="margin:0;flex:1">' + e(S.aba === 'REL' ? 'Unipessoal' : NOME_ABA[S.aba]) + '</h2>' +
+        '<div class="uniAbas">' +
+          [['UNI', 'Unipessoal'], ['AVER', 'Averiguação'], ['REL', '📊 Relatório']].map(a =>
+            '<button type="button" class="' + (S.aba === a[0] ? '' : 'sec') + ' sm" data-aba="' + a[0] + '">' + a[1] + '</button>').join('') +
+        '</div>' +
+        '<button type="button" class="ghost sm" id="uniRe" title="Pede ao ajudante para ler a planilha agora">↻ Ler a planilha de novo</button>' +
+      '</div>';
+  }
+
+  function ligaTopo() {
+    el.querySelectorAll('[data-aba]').forEach(b => {
+      b.onclick = () => {
+        if (S.aba === b.dataset.aba) return;
+        S.aba = b.dataset.aba; S.d = null; S.cpfRes = null; S.st = ''; S.be = '';
+        desenha();
+        if (S.aba === 'REL') return;
+        carregaListas();
+        if (S.buscou) busca();
+      };
+    });
+    const re = el.querySelector('#uniRe');
+    re.onclick = () => recopiar(re, false);
+  }
+
   function desenha() {
+    // O relatório (parte 8c-3) mora em unipessoal-relatorio.js; aqui só o lugar dele.
+    if (S.aba === 'REL') {
+      el.innerHTML = '<div class="card">' + topoHtml() + '</div><div id="uniRelC"></div>';
+      ligaTopo();
+      if (typeof UniRel !== 'undefined') UniRel.abrir(el.querySelector('#uniRelC'));
+      return;
+    }
     el.innerHTML =
       '<div class="card">' +
-        '<div class="row">' +
-          '<h2 style="margin:0;flex:1">' + e(NOME_ABA[S.aba]) + '</h2>' +
-          '<div class="uniAbas">' +
-            ['UNI', 'AVER'].map(a => '<button type="button" class="' + (S.aba === a ? '' : 'sec') + ' sm" data-aba="' + a + '">' +
-              (a === 'UNI' ? 'Unipessoal' : 'Averiguação') + '</button>').join('') +
-          '</div>' +
-          '<button type="button" class="ghost sm" id="uniRe" title="Pede ao ajudante para ler a planilha agora">↻ Ler a planilha de novo</button>' +
-        '</div>' +
+        topoHtml() +
         '<p class="sub" id="uniCop">A tela mostra uma cópia da planilha (atualizada a cada 15 minutos e ao abrir esta tela). ' +
           'O que você salva vai para a planilha em até 1 minuto.</p>' +
         '<div id="uniF"></div>' +
@@ -264,15 +294,7 @@ const Uni = (() => {
       '<div id="uniL"></div>';
 
     const q = s => el.querySelector(s);
-    el.querySelectorAll('[data-aba]').forEach(b => {
-      b.onclick = () => {
-        if (S.aba === b.dataset.aba) return;
-        S.aba = b.dataset.aba; S.d = null; S.cpfRes = null; S.st = ''; S.be = '';
-        desenha(); carregaListas();
-        if (S.buscou) busca();
-      };
-    });
-    q('#uniRe').onclick = () => recopiar(q('#uniRe'), false);
+    ligaTopo();
     const nc = q('#uniNc');
     nc.addEventListener('input', () => { const v = maskCpf(nc.value); if (nc.value !== v) nc.value = v; S.cpf = v; });
     nc.addEventListener('keydown', ev => { if (ev.key === 'Enter') consultaCpf(q('#uniNcB')); });
@@ -321,7 +343,7 @@ const Uni = (() => {
   }
 
   async function busca() {
-    if (!el) return;
+    if (!el || S.aba === 'REL') return;
     clearTimeout(reTimer);
     const meu = ++seq;
     S.buscou = true;
@@ -517,7 +539,7 @@ const Uni = (() => {
    * modo: 'tudo' (Editar), 'visita' (Lançar visita: o topo vira texto, só a visita é editada)
    * ou 'novo' (cadastro novo: a visita fica recolhida num <details>).
    */
-  function editar(x, modo) {
+  function editar(x, modo, depois) {
     if (!x) return;
     const L = S.listas[x.aba] || {};
     const aver = x.aba === 'AVER';
@@ -549,7 +571,7 @@ const Uni = (() => {
     const q = s => j.el.querySelector(s);
     q('#ueCancelar').onclick = j.fechar;
     const pen = q('#ueTudo');
-    if (pen) pen.onclick = () => { j.fechar(); editar(x, 'tudo'); };
+    if (pen) pen.onclick = () => { j.fechar(); editar(x, 'tudo', depois); };
 
     // As máscaras (CPF, datas, telefone), como no antigo.
     const masc = (sel, f) => j.el.querySelectorAll(sel).forEach(i => {
@@ -559,7 +581,25 @@ const Uni = (() => {
     masc('#ue_nasc, #ue_vis_data2, [data-k="nasc"]', maskData);
     masc('#ue_tel', maskTel);
 
-    q('#ueSalvar').onclick = () => salvar(j, q('#ueSalvar'), x, modo);
+    q('#ueSalvar').onclick = () => salvar(j, q('#ueSalvar'), x, modo, depois);
+  }
+
+  /**
+   * Para outras telas (o relatório): garante as listas suspensas da aba antes de abrir a
+   * edição. depois() roda quando salvar der certo (o relatório recarrega a lista dele).
+   */
+  async function editarDeFora(x, modo, depois) {
+    if (!x) return;
+    if (!S.listas[x.aba]) {
+      try { S.listas[x.aba] = await BD.rpc('uni_listas', { p_aba: x.aba }) || {}; } catch (err) { /* sem listas: caixas de texto */ }
+    }
+    editar(x, modo, depois);
+  }
+
+  /** Cadastro novo já preenchido (a REVISÃO sem cadastro, no relatório). */
+  function novoCom(d, depois) {
+    d = d || {};
+    return editarDeFora({ aba: d.aba || 'UNI', linha: 0, cpf: maskCpf(d.cpf), nome: T(d.nome).toUpperCase(), tel: maskTel(d.tel), membros: [] }, 'novo', depois);
   }
 
   /** Os valores da janela: só os campos que estão na tela (o resto não vai). */
@@ -590,7 +630,8 @@ const Uni = (() => {
     return { vals: vals, membros: membros, d2: d2 };
   }
 
-  async function salvar(j, b, x, modo) {
+  async function salvar(j, b, x, modo, depois) {
+    const avisa = () => { if (typeof depois === 'function') { try { depois(); } catch (err) { } } };
     const r0 = valoresJanela(j, x, modo);
     const vals = r0.vals;
     if (r0.d2 && !dataOk(r0.d2)) return App.aviso('Data 2 da visita inválida (use dd/mm/aaaa).', 'err');
@@ -607,11 +648,12 @@ const Uni = (() => {
         if (r && r.duplicado) {
           App.aviso(r.mensagem, 'err');
           j.fechar();
-          if (r.item) editar(r.item, 'tudo');
+          if (r.item) editar(r.item, 'tudo', depois);
           return;
         }
         App.aviso((r && r.mensagem) || 'Cadastro enviado para a planilha.', 'ok');
         j.fechar();
+        avisa();
         S.cpfRes = null; S.cpf = '';
         const nc = el && el.querySelector('#uniNc');
         if (nc) nc.value = '';
@@ -629,6 +671,7 @@ const Uni = (() => {
       App.aviso((r && r.mensagem) || 'Salvo.', 'ok');
       j.fechar();
       atualizaItem(r && r.item);
+      avisa();
     } catch (err) {
       App.aviso((err && err.message) || String(err), 'err');
     } finally {
@@ -690,5 +733,5 @@ const Uni = (() => {
   // Todos os perfis (decisão do Irving, 06/12/2026). O banco confere a sessão em toda função.
   Acomp.registrar({ id: 'uni', titulo: 'Unipessoal', pode: u => !!u, abrir: abrir });
 
-  return { maskCpf, maskData, maskTel, hojeBr, chave, junta, maiusc, dataOk, membros5, membrosIguais, enderecoDoForm, doForm, pedidoTela };
+  return { editar: editarDeFora, novoCom, maskCpf, maskData, maskTel, hojeBr, chave, junta, maiusc, dataOk, membros5, membrosIguais, enderecoDoForm, doForm, pedidoTela };
 })();

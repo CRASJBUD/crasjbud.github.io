@@ -38,7 +38,9 @@ const Historico = (() => {
     const p = perfil();
     return p === 'GERAL' ? true : p === 'OFICIAL' ? !psi : psi;
   }
-  const titulo = fm => (typeof Form !== 'undefined' ? Form.titulo(fm) : '');
+  // Tipos que só existem no histórico (vieram do sistema antigo): imprimir de novo, sem editar.
+  const SO_HIST = { UNIFORM: 'Formulário Unipessoal (antigo)', RELMES: 'Relatórios do mês' };
+  const titulo = fm => SO_HIST[fm] || (typeof Form !== 'undefined' ? Form.titulo(fm) : '');
 
   // =====================================================================================
   // Abrir a vista
@@ -104,7 +106,8 @@ const Historico = (() => {
     if (!sel || typeof Form === 'undefined') return;
     const tds = Form.tipos().filter(t => pode(t));
     sel.innerHTML = '<option value="">Todos os tipos</option>' +
-      tds.map(t => '<option value="' + e(t) + '">' + e(titulo(t) || t) + '</option>').join('');
+      tds.map(t => '<option value="' + e(t) + '">' + e(titulo(t) || t) + '</option>').join('') +
+      '<option value="UNIFORM">' + e(SO_HIST.UNIFORM) + '</option>';
   }
 
   // ---------- "Gerar formulário" (o select depende das demandas) ----------
@@ -194,7 +197,7 @@ const Historico = (() => {
       ' · ' + e(x.cpf || 'sem CPF') + '</small></div></div>' +
       '<div class="frmBt">' +
       (x.tem_dados ? '<button type="button" class="sec sm" data-imp="' + i + '">🖨 Imprimir de novo</button>' : '') +
-      (x.tem_dados ? '<button type="button" class="sec sm" data-edit="' + i + '">✏️ Editar</button>' : '') +
+      (x.tem_dados && !SO_HIST[x.tipo] ? '<button type="button" class="sec sm" data-edit="' + i + '">✏️ Editar</button>' : '') +
       // Só link https (o endereço vem do banco: nada de "javascript:" num clique).
       (/^https:\/\//i.test(x.pdf_antigo || '') ? '<a class="abrir" href="' + e(x.pdf_antigo) + '" target="_blank" rel="noopener">↗ PDF antigo</a>' : '') +
       '</div></div>';
