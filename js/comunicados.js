@@ -168,7 +168,8 @@ const Comunicados = (() => {
         : '<p class="sub" style="padding:6px">Nenhum comunicado.</p>') +
       (l.length > mostra.length
         ? '<button type="button" class="lnk" style="width:100%" id="avAntigos">Ver os comunicados mais antigos</button>'
-        : '');
+        : '') +
+      manuaisHtml();
 
     p.querySelectorAll('[data-av]').forEach(d => {
       d.onclick = () => { fechaPainel(); ler(d.dataset.av); };
@@ -177,6 +178,27 @@ const Comunicados = (() => {
     if (q('#avNovo')) q('#avNovo').onclick = () => { fechaPainel(); criar(); };
     q('#avTodos').onclick = () => { fechaPainel(); App.ir('com'); };
     if (q('#avAntigos')) q('#avAntigos').onclick = () => { fechaPainel(); App.ir('com'); };
+  }
+
+  // ---------- os manuais (06/12) ----------
+  // Os guias rápidos ficam em tela/manual/ (gerados por manual/gerar-guias.js). Como no
+  // sistema antigo, aparecem no fim do painel do triângulo: cada um vê o guia do próprio
+  // perfil; o GERAL vê também o do Oficial e o do Psicossocial; o Adm vê todos, mais o do
+  // Adm e o da coordenação (SUAS e RMA). Abrem numa aba nova (dá para imprimir dali).
+  function manuaisDe(u) {
+    if (!u) return [];
+    if (u.adm) return ['GERAL', 'OFICIAL', 'PSICOSSOCIAL', 'ADM', 'SUAS_RMA'];
+    if (u.perfil === 'GERAL') return ['GERAL', 'OFICIAL', 'PSICOSSOCIAL'];
+    return [u.perfil];
+  }
+  const GUIAS = { OFICIAL: ['Guia-Oficial', 'Oficial administrativo'], PSICOSSOCIAL: ['Guia-Psicossocial', 'Psicossocial'],
+    GERAL: ['Guia-Geral', 'Geral'], ADM: ['Guia-Adm', 'Administrador'], SUAS_RMA: ['Guia-SUAS-RMA', 'Coordenação: SUAS, Casos de rede e RMA'] };
+  function manuaisHtml() {
+    const ks = manuaisDe((App.ctx() || {}).usuario).filter(k => GUIAS[k]);
+    if (!ks.length) return '';
+    return '<div class="sub" style="padding:8px 6px 2px;border-top:1px solid var(--bd);margin-top:6px"><b>📘 Manuais</b></div>' +
+      ks.map(k => '<a class="avi" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="manual/' +
+        GUIAS[k][0] + '.html"><i></i><div>Guia rápido – ' + e(GUIAS[k][1]) + '</div></a>').join('');
   }
 
   // ---------- a janela de leitura ----------
