@@ -37,8 +37,12 @@ header b{font-size:18px}header small{color:var(--mut);display:block}
 /* 05/12: 5 colunas iguais e fixas. Antes era flex "auto": o escolhido ficava com borda mais grossa
    e negrito, crescia e o "Descanso" descia para a linha de baixo. Agora o escolhido ganha um
    contorno por dentro (box-shadow inset) e fundo suave, sem mudar a largura. */
-.temaBar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%}
-.menu .temaBar button{width:100%;min-width:0;min-height:30px;padding:3px 2px;justify-content:center;background:none;color:var(--tx);border:1.5px solid var(--tc);border-radius:8px;font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 06/12: com 5 colunas IGUAIS de ~40 px, o "Descanso" (~54 px) era cortado. Agora cada coluna
+   tem a largura do próprio nome (auto) e o menu da conta, só ele, fica um pouco mais largo
+   para os 5 caberem numa linha. O contorno por dentro do escolhido continua sem mudar a largura. */
+.menu:has(#bTema){min-width:290px}
+.temaBar{display:grid;grid-template-columns:repeat(5,auto);gap:4px;width:100%}
+.menu .temaBar button{width:100%;min-width:0;min-height:30px;padding:3px 4px;justify-content:center;background:none;color:var(--tx);border:1.5px solid var(--tc);border-radius:8px;font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu .temaBar button.on{box-shadow:inset 0 0 0 1.5px var(--tc);background:var(--soft)}
 
 /* Botões (iguais aos de hoje) */
