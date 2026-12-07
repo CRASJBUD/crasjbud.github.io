@@ -97,7 +97,9 @@ const Configuracoes = (() => {
       linha: x => cfgLinha(x)
     },
     // Log: só leitura. Mostra as últimas 200 linhas (o que cada um fez + os erros ERRO_TELA, ERRO_AJUDANTE, ERRO_COPIA…).
-    log: { rot: 'Registro de ações', desc: 'O que cada pessoa fez no sistema e os erros, do mais novo para o mais antigo. Só leitura.' }
+    log: { rot: 'Registro de ações', desc: 'O que cada pessoa fez no sistema e os erros, do mais novo para o mais antigo. Só leitura.' },
+    // Parte 13: quanto os gatilhos do ajudante gastaram da cota do Google (90 min/dia). Só leitura.
+    uso: { rot: 'Gasto dos gatilhos', desc: 'Quanto tempo os gatilhos do ajudante gastaram por dia. A conta do Google dá 90 minutos por dia; passou disso, as cópias automáticas param até a cota renovar. Só leitura.' }
   };
   let soErros = false;
   const abertos = {};   // grupos de ajustes abertos (nome do grupo → true)
@@ -124,10 +126,11 @@ const Configuracoes = (() => {
     const p = PARTES[parte];
     el.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === parte));
     // Ajustes novos entram pelo SQL (cada chave é usada por algum código), então não há "+ Novo" ali.
-    el.querySelector('#cNovo').classList.toggle('hide', parte === 'cfg' || parte === 'log');
+    el.querySelector('#cNovo').classList.toggle('hide', parte === 'cfg' || parte === 'log' || parte === 'uso');
     el.querySelector('#cNovo').textContent = p.novoRot || '+ Novo';
     el.querySelector('#cDesc').textContent = p.desc || '';
     if (parte === 'log') return carregarLog();
+    if (parte === 'uso') return carregarUso();
     const r = await App.tarefa(async () => {
       let q = BD.cli.from(p.tabela).select('*');
       if (parte === 'cfg') q = q.order('grupo').order('chave');
@@ -199,6 +202,66 @@ const Configuracoes = (() => {
         '</div></div>').join('') : '<p class="mut">' + (soErros ? 'Nenhum erro registrado.' : 'Log vazio.') + '</p>');
     el.querySelector('#cErros').onchange = ev => { soErros = ev.target.checked; carregarLog(); };
     el.querySelector('#cAtual').onclick = carregarLog;
+  }
+
+  // =====================================================================================
+  // Gasto dos gatilhos (parte 13). Os números ficam no próprio ajudante (Uso.gs), nas
+  // Propriedades do script, e chegam pela ação 'usoGatilhos' (só Adm). Por que lá e não no
+  // banco: o ajCopiar roda de minuto em minuto, e gravar no banco a cada vez gastaria
+  // internet e tempo do próprio gatilho; a Propriedade custa milissegundos.
+  // =====================================================================================
+  const USO_NOMES = {
+    ajCopiar: 'Cópias para a planilha (1 min)',
+    ajAlertasCopiar: 'Leitura das planilhas (15 min)',
+    ajAlertasNoite: 'Cópia completa da noite (22h)',
+    ajIndices: 'Índices de certidões e DSF (1 h)',
+    ajPlanilhaEditada: 'Edição à mão na planilha',
+    ajHorarioLigar: 'Liga os gatilhos (10h)',
+    ajHorarioDesligar: 'Desliga os gatilhos (19h)'
+  };
+  /** 95000 ms → "1 min 35 s"; 800 → "0,8 s". */
+  function usoTempo(ms) {
+    ms = Number(ms) || 0;
+    if (ms < 10000) return (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+    const s = Math.round(ms / 1000), m = Math.floor(s / 60);
+    return m ? m + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '') : s + ' s';
+  }
+  function usoDia(d) { return d.slice(6, 8) + '/' + d.slice(4, 6) + '/' + d.slice(0, 4); }
+
+  async function carregarUso() {
+    const r = await App.tarefa(() => BD.ajudante('usoGatilhos', {}));
+    if (!r || parte !== 'uso') return;
+    const lim = (r.limiteMin || 90) * 60000;
+    const hoje = (r.dias || []).find(x => x.dia === r.hoje) || { dia: r.hoje, ms: 0, fns: {} };
+    const pct = Math.min(100, Math.round(hoje.ms / lim * 100));
+    // Verde até 60%, amarelo até 85%, vermelho acima: dá tempo de agir antes de estourar.
+    const cor = pct >= 85 ? 'vm' : pct >= 60 ? 'am' : 'vd';
+    const barra = '<div style="height:12px;border-radius:6px;background:var(--linha,#ddd);overflow:hidden;margin:6px 0">' +
+      '<div style="height:100%;width:' + pct + '%;background:' + (cor === 'vm' ? '#c62828' : cor === 'am' ? '#f9a825' : '#2e7d32') + '"></div></div>';
+    const quando = t => t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
+    const fns = Object.keys(hoje.fns).sort((a, b) => (hoje.fns[b].ms || 0) - (hoje.fns[a].ms || 0));
+    const linhas = fns.map(f => {
+      const u = hoje.fns[f];
+      return '<div class="lin"><div class="txt"><b>' + e(USO_NOMES[f] || f) + '</b>' +
+        '<small>' + e(f) + ' · ' + e(usoTempo(u.ms)) + ' em ' + u.n + ' execuç' + (u.n === 1 ? 'ão' : 'ões') +
+        ' · média ' + e(usoTempo(u.n ? u.ms / u.n : 0)) + ' · a mais longa ' + e(usoTempo(u.max)) +
+        ' · última às ' + e(quando(u.ult)) +
+        (u.erros ? ' · <span class="tg vm">' + u.erros + ' com erro</span>' : '') + '</small></div></div>';
+    }).join('');
+    const antigos = (r.dias || []).filter(x => x.dia !== r.hoje).map(x =>
+      '<div class="lin"><div class="txt"><b>' + e(usoDia(x.dia)) + '</b> <small>' + e(usoTempo(x.ms)) + ' de ' + (r.limiteMin || 90) + ' min' +
+      (x.ms > lim ? ' · <span class="tg vm">passou da cota</span>' : '') + '</small></div></div>').join('');
+    const gat = r.gatilhos == null ? '<span class="mut">não consegui ler</span>'
+      : r.gatilhos.length ? r.gatilhos.map(g => '<span class="tg">' + e(g) + '</span>').join(' ') : '<span class="mut">nenhum</span>';
+    el.querySelector('#cLista').innerHTML =
+      '<div class="row" style="margin:8px 0"><b class="cresce">Hoje (' + e(usoDia(hoje.dia)) + '): ' + e(usoTempo(hoje.ms)) + ' de ' + (r.limiteMin || 90) + ' min</b>' +
+      '<span class="tg ' + cor + '">' + pct + '%</span> <button type="button" class="sec sm" id="cAtual">↻ Atualizar</button></div>' + barra +
+      (linhas || '<p class="mut">Nenhum gatilho rodou hoje ainda.</p>') +
+      (antigos ? '<h3 style="margin:16px 0 4px">Dias anteriores</h3>' + antigos : '') +
+      '<p class="sub" style="margin:14px 0 4px">Gatilhos instalados agora: ' + gat + '</p>' +
+      '<p class="dica">O tempo é medido dentro de cada função. O Google conta também a partida de cada execução (em geral menos de 1 s), ' +
+      'então o número oficial é um pouco maior. Rodar uma função pelo editor também entra aqui. O dia vai de 0h a 0h.</p>';
+    el.querySelector('#cAtual').onclick = carregarUso;
   }
 
   // =====================================================================================

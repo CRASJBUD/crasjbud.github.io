@@ -8,7 +8,9 @@
        índice para a busca. A ÚNICA coisa que o sistema escreve lá é a decisão, a pedido do
        Irving — e ela vai pelo aviso do copias_pendentes (o ajudante acha a linha pelo
        conteúdo). Enquanto o aviso não é copiado, o índice NÃO volta a situação para vazio.
-     • o link "↗ abrir na planilha" usa o gid da aba (o índice passou a guardar).
+     • o link "↗ abrir na planilha" usa o gid da aba (o índice passou a guardar);
+     • 07/12: botão "📜 Histórico" em cada nome: os DSFs anteriores e os pareceres daquela
+       pessoa (dsf_historico, sql/35).
    Quem vê: só PSICOSSOCIAL ou GERAL. A aba do Histórico já é escondida para os outros e o
    banco recusa ("Exclusivo do psicossocial.") — as duas pontas.
    ===================================================================================== */
@@ -82,6 +84,9 @@ const Dsf = (() => {
     caixa.querySelectorAll('[data-salvar]').forEach(b => {
       b.onclick = () => salvar(Number(b.dataset.salvar), b);
     });
+    caixa.querySelectorAll('[data-hist]').forEach(b => {
+      b.onclick = () => historico(Number(b.dataset.hist), b);
+    });
   }
 
   function itemHtml(x, i) {
@@ -106,8 +111,64 @@ const Dsf = (() => {
           '<option value="INDEFERIDO"' + (sit === 'INDEFERIDO' ? ' selected' : '') + '>INDEFERIDO</option>' +
         '</select>' +
         '<button type="button" class="sm" data-salvar="' + i + '"' + (sit ? '' : ' disabled') + '>Salvar</button>' +
+        '<button type="button" class="sec sm" data-hist="' + i + '">📜 Histórico</button>' +
       '</div>' +
+      '<div class="hide" data-histbox="' + i + '" style="margin-top:8px"></div>' +
       '</div>';
+  }
+
+  // ---------- histórico da pessoa (Irving, 07/12/2026) ----------
+  // Os DSFs anteriores (índice do DSF CONCLUÍDO) e os pareceres com o MESMO nome
+  // (dsf_historico, sql/35). É pelo nome porque o índice não tem CPF: homônimo aparece junto.
+  const histCache = {};   // nome → resposta do banco (não busca de novo na mesma tela)
+
+  async function historico(i, b) {
+    const x = itens[i], box = el && el.querySelector('[data-histbox="' + i + '"]');
+    if (!x || !box) return;
+    if (!box.classList.contains('hide')) { box.classList.add('hide'); return; } // segundo clique fecha
+    box.classList.remove('hide');
+    let h = histCache[x.nome];
+    if (!h) {
+      box.innerHTML = '<p class="sub"><span class="spin"></span>Buscando o histórico…</p>';
+      b.disabled = true;
+      try { h = histCache[x.nome] = await BD.rpc('dsf_historico', { p_nome: x.nome }); }
+      catch (erro) { box.innerHTML = '<p class="sub" style="color:var(--err)">' + e(erro.message || String(erro)) + '</p>'; return; }
+      finally { if (b.isConnected) b.disabled = false; }
+    }
+    box.innerHTML = histHtml(h || {}, x.id);
+  }
+
+  /** Texto longo: começo + "ver tudo" (igual ao histórico do Atendimento). */
+  function textoLongo(t) {
+    t = String(t || '');
+    if (!t) return '';
+    return t.length > 160
+      ? '<details><summary class="cinzaL" style="cursor:pointer">' + e(t.slice(0, 160)) + '… <b>ver tudo</b></summary>' +
+        '<div class="cinzaL" style="white-space:pre-wrap">' + e(t) + '</div></details>'
+      : '<div class="cinzaL" style="white-space:pre-wrap">' + e(t) + '</div>';
+  }
+
+  function histHtml(h, idAtual) {
+    const ds = (h.dsf || []).filter(d => d.id !== idAtual);   // o próprio DSF da linha já está à vista
+    const ps = h.pareceres || [];
+    const link = u => /^https:\/\//i.test(u || '') ? ' · <a class="abrir" href="' + e(u) + '" target="_blank" rel="noopener">↗</a>' : '';
+    const dsHtml = ds.length
+      ? ds.map(d => {
+          const sit = String(d.situacao || '').trim().toUpperCase();
+          return '<div class="pr"><b>' + e(diaBr(d.dia) || 'sem data') + '</b> ' +
+            '<span class="tg">' + e(d.tipo || 'sem tipo') + '</span> ' +
+            (sit ? '<span class="tg vd">' + e(sit) + '</span>' : '<span class="tg am">sem decisão</span>') +
+            (d.tecnico ? ' <small>' + e(d.tecnico) + '</small>' : '') + link(d.url) + '</div>';
+        }).join('')
+      : '<p class="sub" style="margin:2px 0">Nenhum outro DSF com este nome.</p>';
+    const psHtml = ps.length
+      ? ps.map(x => '<div class="pr"><b>' + e(x.data) + '</b> <span class="tg psi">' + e(x.tipo || 'DSF') + '</span>' +
+          (x.decisao ? ' <b>' + e(x.decisao) + '</b>' : '') + link(x.url) +
+          textoLongo(x.texto) + (x.ass ? '<small>' + e(x.ass) + '</small>' : '') + '</div>').join('')
+      : '<p class="sub" style="margin:2px 0">Nenhum parecer guardado com este nome.</p>';
+    return '<div class="sub" style="margin:4px 0">DSFs anteriores</div>' + dsHtml +
+      '<div class="sub" style="margin:8px 0 4px">Pareceres</div>' + psHtml +
+      '<p class="sub" style="margin:6px 0 0">A busca é pelo nome escrito igual (sem contar acento e maiúscula): pessoa com o mesmo nome aparece junto.</p>';
   }
 
   async function salvar(i, b) {
