@@ -41,10 +41,11 @@ const Dsf = (() => {
     el.innerHTML =
       '<div class="card">' +
         '<h2>DSF concluído</h2>' +
-        '<p class="sub">Procura pelo nome no índice da aba DSF CONCLUÍDO. Sem busca, mostra os que ' +
-          'ainda estão sem decisão (os mais novos primeiro, no máximo 40).</p>' +
+        '<p class="sub">Procura pelo nome ou CPF no índice da aba DSF CONCLUÍDO e nos pareceres guardados ' +
+          '(aba PARECERES da base de formulários). Sem busca, mostra os que ainda estão sem decisão ' +
+          '(os mais novos primeiro, no máximo 40).</p>' +
         '<div class="row">' +
-          '<input id="dq" style="margin:0;flex:1" placeholder="Nome (vazio = sem decisão)" ' +
+          '<input id="dq" style="margin:0;flex:1" placeholder="Nome ou CPF (vazio = sem decisão)" ' +
             'onkeydown="if(event.key===\'Enter\')document.getElementById(\'dBusca\').click()">' +
           '<button type="button" id="dBusca">Buscar</button>' +
         '</div>' +
@@ -59,21 +60,53 @@ const Dsf = (() => {
     if (!el || !$('dr')) return;
     const q = String((($('dq') || {}).value) || '').trim();
     if (q && q.length < 2) return App.aviso('Digite pelo menos 2 letras do nome.', 'err');
-    const r = await App.tarefa(() => BD.rpc('dsf_buscar', { p_busca: q, p_limite: 40 }), '');
+    // 07/12/2026 (Irving): "a aba DSF não acha pareceres". Além do índice do DSF CONCLUÍDO,
+    // busca os pareceres e os formulários de DSF guardados (dsf_pareceres, sql/37), pelo nome
+    // ou pelo CPF. Com CPF, o índice (que não tem CPF) é buscado pelo nome daquele CPF.
+    const soCpf = /^[\d.\-\s]+$/.test(q) && q.replace(/\D/g, '').length === 11;
+    const letras = q.normalize('NFD').replace(/[^A-Za-z]/g, '').length;
+    let P = null;
+    const r = await App.tarefa(async () => {
+      if (q && (soCpf || letras >= 5)) P = await BD.rpc('dsf_pareceres', { p_busca: q });
+      const nomeIdx = soCpf ? ((P && P.nomes || [])[0] || '') : q;
+      if (soCpf && !nomeIdx) return { itens: [], truncado: false };
+      return BD.rpc('dsf_buscar', { p_busca: nomeIdx, p_limite: 40 });
+    }, '');
     if (r === undefined) return;
     itens = r.itens || [];
+    guardados = P;
     desenha(r);
   }
 
+  /** Os pareceres e formulários de DSF guardados (busca com nome ou CPF). */
+  function guardadosHtml(P) {
+    const link = u => /^https:\/\//i.test(u || '') ? ' · <a class="abrir" href="' + e(u) + '" target="_blank" rel="noopener">↗ PDF</a>' : '';
+    const ps = P.pareceres || [], fs = P.formularios || [];
+    return '<div class="card"><h3 style="margin:0 0 6px">Pareceres guardados</h3>' +
+      (ps.length ? ps.map(x => '<div class="pr"><b>' + e(x.data) + '</b> <span class="tg psi">' + e(x.tipo || 'DSF') + '</span>' +
+          (x.decisao ? ' <b>' + e(x.decisao) + '</b>' : '') + link(x.url) +
+          '<div><small>' + e(x.nome) + (x.pelo === 'nome' ? ' · achado pelo nome' : '') + '</small></div>' +
+          textoLongo(x.texto) + (x.ass ? '<small>' + e(x.ass) + '</small>' : '') + '</div>').join('')
+        : '<p class="sub" style="margin:2px 0">Nenhum parecer guardado.</p>') +
+      (fs.length ? '<div class="sub" style="margin:10px 0 4px">Formulários de DSF</div>' + fs.map(x =>
+          '<div class="pr"><b>' + e(x.data) + '</b> <span class="tg">' + e(x.tipo) + '</span> <small>' + e(x.nome) +
+          (x.servidor ? ' · ' + e(x.servidor) : '') + '</small>' + link(x.url) + '</div>').join('') : '') +
+      '<p class="sub" style="margin:6px 0 0">Pelo nome, pessoa com o nome parecido aparece junto. Pelo CPF, entram também os pareceres sem CPF com o nome da pessoa daquele CPF.</p>' +
+      '</div>';
+  }
+
+  let guardados = null;   // a última resposta do dsf_pareceres (redesenhar depois de salvar mantém)
   function desenha(r) {
+    const P = guardados;
     const caixa = $('dr');
     if (!caixa) return;
     caixa.innerHTML = '<div class="card">' +
+      (P ? '<h3 style="margin:0 0 6px">No DSF CONCLUÍDO</h3>' : '') +
       (itens.length
         ? itens.map((x, i) => itemHtml(x, i)).join('')
-        : '<p class="sub">Nada encontrado.</p>') +
+        : '<p class="sub">Nada encontrado' + (P ? ' no índice do DSF CONCLUÍDO.' : '.') + '</p>') +
       (r && r.truncado ? '<p class="sub">Mostrando os ' + itens.length + ' mais novos. Digite mais do nome para achar o resto.</p>' : '') +
-      '</div>';
+      '</div>' + (P ? guardadosHtml(P) : '');
     caixa.querySelectorAll('[data-sit]').forEach(sel => {
       sel.onchange = () => {
         const i = Number(sel.dataset.sit);
