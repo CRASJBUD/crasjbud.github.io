@@ -8,7 +8,7 @@
      • Gerar CI = o ajudante escreve o documento no Google Docs e grava no banco; depois
        abre o PDF aqui (imprimir / baixar);
      • CI livre (modelos): De, Para, A/C, Assunto, texto, tabela e lista de nomes;
-     • Histórico: Ver, ↗ Docs, ✏️ Editar (reescreve o mesmo documento), Excluir (só Adm);
+     • Histórico: Ver, ↗ Docs, ✏️ Editar (reescreve o mesmo documento), Excluir (só Adm, botão vermelho);
        Pesquisar nome (e corrigir o nome numa CI já gerada).
    Quem busca os nomes é o banco (ci_buscar); quem escreve o documento é o ajudante (Ci.gs).
    ===================================================================================== */
@@ -179,7 +179,7 @@ const Ci = (() => {
         '<button type="button" class="sec sm" data-ver="' + e(c.numero) + '" title="Ver o PDF aqui na página (e imprimir ou baixar)">📄 Ver</button>' +
         (c.url ? '<a class="abrir" href="' + e(c.url) + '" target="_blank" rel="noopener" title="Abrir o documento no Google Docs">↗ Docs</a>' : '') +
         '<button type="button" class="sec sm" data-edt="' + e(c.numero) + '">✏️ Editar</button>' +
-        (C.adm ? '<button type="button" class="ghost sm" data-exc="' + e(c.numero) + '">Excluir</button>' : '') + '</div></div>').join('') ||
+        (C.adm ? '<button type="button" class="dang sm" data-exc="' + e(c.numero) + '">Excluir</button>' : '') + '</div></div>').join('') ||
       '<p class="sub">Nenhuma CI registrada.</p>';
   }
 
@@ -451,7 +451,7 @@ const Ci = (() => {
         '<p class="sub" style="margin:4px 0">Salva no modelo o Para, A/C, Assunto, a saudação, o texto, as colunas da tabela e a lista (as linhas da tabela e os nomes não entram). Deixe [colchetes] no que muda a cada CI.</p>' +
         '<div class="acs">' + (L.modelo ? '<button type="button" class="sec sm" data-lvmsal>💾 Salvar no modelo "' + e(L.nomeModelo) + '"</button>' : '') +
           '<button type="button" class="sec sm" data-lvmnovo>＋ Salvar como novo modelo</button>' +
-          (L.modelo && C.adm ? '<button type="button" class="ghost sm" data-lvmexc>🗑 Excluir este modelo</button>' : '') + '</div></details>';
+          (L.modelo && C.adm ? '<button type="button" class="dang sm" data-lvmexc>🗑 Excluir este modelo</button>' : '') + '</div></details>';
 
     // Digitar só guarda (sem redesenhar, para o cursor não pular).
     c.oninput = ev => {

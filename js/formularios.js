@@ -1166,8 +1166,17 @@ const Form = (() => {
   }
 
   async function geraSoPdf(P0) {
-    let r2;
-    try {
+    let r2 = null, rapido = null;
+    // Modo rápido (Minha área): monta o formulário em HTML aqui mesmo, sem o Google (js/form-rapido.js).
+    // Se der qualquer erro, avisa e segue no modo normal: o formulário nunca fica sem sair.
+    if (typeof FormRapido !== 'undefined' && FormRapido.usar(P0.form)) {
+      try { rapido = await FormRapido.preparar(P0); }
+      catch (err) {
+        App.logErro('form-rapido:preparar', P0.form + ': ' + (err && err.message || err));
+        App.aviso('O modo rápido não conseguiu montar este formulário. Gerando no modo normal…', 'err');
+      }
+    }
+    if (!rapido) try {
       r2 = await BD.ajudante('formGerar', { id: P0.salvoId });
     } catch (err) {
       // O formulário JÁ está salvo: mostra o aviso e deixa repetir só o PDF (mesmo id).
@@ -1183,11 +1192,19 @@ const Form = (() => {
 
     const res = {
       id: P0.salvoId, p: P0.p, f: P0.f, comp: P0.comp, form: P0.form,
-      nomeArq: r2.nomeArq || '', titulo: P0.def.t
+      nomeArq: (rapido ? rapido.nomeArq : r2.nomeArq) || '', titulo: P0.def.t
     };
-    const o = P0.o, titulo = P0.def.t;
+    const o = P0.o, titulo = P0.def.t, id = P0.salvoId;
     fecharJanela();
     try { o.aoGerar(res); } catch (err) { App.logErro('formulario:aoGerar', err && err.message || err); }
+    if (rapido) {
+      // "Gerar no modo normal": o mesmo formulário (mesmo id) pelo Google, sem salvar de novo
+      FormRapido.mostrar(rapido, titulo, async () => {
+        const r = await App.tarefa(() => BD.ajudante('formGerar', { id: id }));
+        if (r) { mostrarPdf(r, titulo); if (r.aviso) App.aviso(r.aviso, 'ok'); }
+      });
+      return;
+    }
     mostrarPdf(r2, titulo);
     if (r2 && r2.aviso) App.aviso(r2.aviso, 'ok');
   }

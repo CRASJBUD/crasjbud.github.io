@@ -1,0 +1,52 @@
+/* Aparência das folhas. Na tela: folhas cinza-claro com sombra. Na impressão: só as folhas. */
+@page { size: A4; margin: 0; }
+body { margin: 0; background: #e8e8e8; font-family: Arial, sans-serif; }
+.barra { position: sticky; top: 0; z-index: 10; background: #fff; border-bottom: 1px solid #ccc; padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.barra select, .barra button { font-size: 14px; padding: 4px 8px; }
+.avisos { color: #8a5a00; font-size: 13px; }
+#livro { padding: 16px 0; }
+.folha { position: relative; background: #fff; margin: 0 auto 16px; box-shadow: 0 1px 4px rgba(0,0,0,.25); overflow: hidden; color: #000; }
+.folha.branca::after { content: 'folha em branco (verso)'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #bbb; font-size: 14px; }
+.folha .p { margin: 0; position: relative; white-space: pre-wrap; overflow-wrap: normal; orphans: 1; widows: 1; }
+.folha .area { overflow: visible; }
+.folha table.tb { border-collapse: separate; border-spacing: 0; table-layout: fixed; } /* "separate": ver bordasSeparadas() em formulario.js */
+.folha td { vertical-align: top; overflow: hidden; }
+/* célula com caixa de texto ou imagem ancorada: no Docs ela pode passar da borda da célula sem ser cortada */
+.folha td:has(.txbx), .folha td:has(img[data-relx]) { overflow: visible; }
+/* caixa de texto cresce com o texto (como o Docs), em vez de cortar a última linha */
+.folha .txbx { overflow: visible; }
+.folha .txbx .p { white-space: normal; }
+@media print {
+  body { background: #fff; }
+  .barra { display: none; }
+  #livro { padding: 0; }
+  /* 0,5 mm a menos que a folha: o Firefox arredonda a altura para cima e abria uma página em
+     branco depois de cada folha */
+  .folha { margin: 0 auto; box-shadow: none; height: 296.5mm !important; page-break-after: always; break-after: page; }
+  .folha:last-child { page-break-after: auto; break-after: auto; }
+  .folha.branca::after { content: none; }
+  /* a folha nunca é partida no meio: se não couber, vai inteira para a próxima página */
+  .folha { break-inside: avoid; page-break-inside: avoid; }
+}
+
+/* Papel menor que A4 na impressora (ex.: Carta, 279 mm, padrão de muitos Firefox/Windows) ou
+   cabeçalho/rodapé do navegador ligados: a folha de 296,5 mm não cabia, a sobra ia para uma
+   página nova e o formulário "perdia o controle" (5 páginas em vez de 2). O navegador informa
+   a altura do papel para estas regras; quando o papel é mais baixo, a folha inteira diminui um
+   pouco (zoom) e continua uma folha por página, sem mudar onde cada linha quebra. */
+@media print and (max-height: 296.9mm) { .folha { zoom: 0.987; } }
+@media print and (max-height: 293mm) { .folha { zoom: 0.973; } }
+@media print and (max-height: 289mm) { .folha { zoom: 0.960; } }
+@media print and (max-height: 285mm) { .folha { zoom: 0.946; } }
+@media print and (max-height: 281mm) { .folha { zoom: 0.933; } }
+@media print and (max-height: 277mm) { .folha { zoom: 0.919; } }
+@media print and (max-height: 273mm) { .folha { zoom: 0.902; } }
+@media print and (max-height: 268mm) { .folha { zoom: 0.885; } }
+@media print and (max-height: 263mm) { .folha { zoom: 0.868; } }
+@media print and (max-height: 258mm) { .folha { zoom: 0.841; } }
+@media print and (max-height: 250mm) { .folha { zoom: 0.811; } }
+
+/* Fontes do Google que o Windows não tem (licença livre, OFL). Ficam na pasta, para funcionar sem internet. */
+/* o Docs desenha a Corben "normal" com o arquivo negrito (o PDF do Google usa Corben-Bold nos títulos que o modelo marca sem negrito); aqui faz igual */
+@font-face { font-family: 'Corben'; font-weight: 400; src: url(fontes/corben-700.woff2) format('woff2'); }
+@font-face { font-family: 'Corben'; font-weight: 700; src: url(fontes/corben-700.woff2) format('woff2'); }

@@ -2,7 +2,8 @@
    minha-area.js — PARTE 6b: a "Minha área" (menu da conta → Minha área).
    É o rEu/euPrev/euAss do sistema antigo (Index.html antigo ~1902–1907, 1920–1921):
      • nome · login · perfil e o atalho "📊 Ver minha estatística do mês";
-     • "Assinatura e senha": a função (cargo) e o registro que saem nos formulários.
+     • "Assinatura e senha": a função (cargo) e o registro que saem nos formulários;
+     • "Como gerar os formulários": modo normal (Google) ou rápido (HTML), ver form-rapido.js.
    A senha usa a janela que já existe (Conta.trocarSenha): não há outro caminho de senha.
    Os formulários leem a assinatura do banco na hora de gerar, então o próximo formulário já
    sai com a assinatura nova, sem recarregar a página. Mesmo assim o contexto da tela
@@ -46,7 +47,16 @@ const MinhaArea = (() => {
             '<button type="button" class="sec" id="euSenha">Trocar a minha senha</button>' +
           '</div>' +
         '</div>' +
-      '</div>';
+      '</div>' +
+      // Modo de gerar os formulários (07/12/2026): ver js/form-rapido.js
+      (typeof FormRapido !== 'undefined' ? '<div class="card"><h2 style="margin:0">Como gerar os formulários</h2>' +
+        '<p class="sub" style="margin:4px 0 8px">Vale para você, em qualquer computador.</p>' +
+        '<label style="display:flex;gap:8px;align-items:flex-start;font-weight:normal"><input type="radio" name="euModo" value="normal" style="width:auto;margin-top:3px"' + (FormRapido.ligado() ? '' : ' checked') + '>' +
+          '<span><b>Normal</b> · pelo Google, igual ao modelo oficial (pode demorar um pouco).</span></label>' +
+        '<label style="display:flex;gap:8px;align-items:flex-start;font-weight:normal;margin-top:6px"><input type="radio" name="euModo" value="rapido" style="width:auto;margin-top:3px"' + (FormRapido.ligado() ? ' checked' : '') + '>' +
+          '<span><b>Rápido</b> · montado aqui mesmo, sai na hora, sem esperar o Google.</span></label>' +
+        '<p class="sub" style="margin:8px 0 0">⚠ Gerar no modo rápido pode ter algumas diferenças do modo normal. Se algum formulário sair estranho, use o botão "Gerar no modo normal" que aparece junto dele.</p>' +
+      '</div>' : '');
 
     const q = s => el.querySelector(s);
     const prev = () => { q('#euP').textContent = 'Fica assim: ' + assinatura(u.nome, q('#euF').value, q('#euR').value); };
@@ -55,6 +65,17 @@ const MinhaArea = (() => {
     q('#euF').addEventListener('input', prev);
     q('#euR').addEventListener('input', prev);
     q('#euSenha').onclick = () => Conta.trocarSenha();
+    el.querySelectorAll('input[name="euModo"]').forEach(r => {
+      r.onchange = async () => {
+        const rap = r.value === 'rapido';
+        if (!(await FormRapido.ligar(rap))) {
+          // não gravou: volta a marcação para o que está valendo
+          el.querySelector('input[name="euModo"][value="' + (FormRapido.ligado() ? 'rapido' : 'normal') + '"]').checked = true;
+          return App.aviso('Não consegui guardar a escolha. Tente de novo.', 'err');
+        }
+        App.aviso(rap ? 'Pronto: os seus formulários vão sair no modo rápido.' : 'Pronto: os seus formulários vão sair no modo normal.', 'ok');
+      };
+    });
     q('#euSalvar').onclick = async () => {
       const b = q('#euSalvar');
       // 05/12: mudar os próprios dados pede a senha (ver conta.js).

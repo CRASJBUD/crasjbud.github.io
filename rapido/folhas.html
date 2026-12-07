@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Formulário</title>
+<link rel="stylesheet" href="estilo.css">
+<!-- Página das folhas do MODO RÁPIDO. A tela (js/form-rapido.js) abre esta página num quadro e
+     chama window.montar(chave, dados). Nada aqui lê o banco nem guarda dado de pessoa: os
+     valores chegam da tela, ficam só na memória e somem quando a janela fecha.
+     Os modelos (modelos/*.js) são os modelos da Prefeitura convertidos do Google Docs pelo
+     simulado-html/conversor/docx2html.py (sem dado de pessoa: podem ir para o GitHub). -->
+<style>
+  /* na janela da tela, o fundo cinza e as folhas com sombra (como o PDF); na impressão, só as folhas */
+  @media screen { body { background: #525659; } #livro { padding: 10px 0; } }
+</style>
+</head>
+<body>
+<div id="livro"></div>
+<script src="motor.js"></script>
+<script>
+  (function () {
+    'use strict';
+    function carregar(src) {
+      return new Promise((ok, erro) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = ok;
+        s.onerror = () => erro(new Error('Não achei o modelo ' + src + '.'));
+        document.head.appendChild(s);
+      });
+    }
+    // As fontes precisam estar carregadas ANTES de medir as folhas, senão a conta de
+    // "cabe / não cabe" sai errada e a folha transborda na impressão.
+    const fontes = document.fonts
+      ? Promise.all(['400 12pt Corben', '700 12pt Corben'].map(f => document.fonts.load(f))).catch(() => null)
+      : Promise.resolve();
+    /** Monta o formulário. chave = o modelo (ex.: DMAE, CERT_NASC_MAT); dados = {CAMPO: valor}.
+     *  Devolve { folhas, avisos }. */
+    window.montar = async function (chave, dados) {
+      if (!/^[A-Z_]+$/.test(String(chave || ''))) throw new Error('Modelo inválido.');
+      await fontes;
+      if (!(window.MODELOS || {})[chave]) await carregar('modelos/' + chave + '.js');
+      return window.montarFormulario(document.getElementById('livro'), chave, dados || {});
+    };
+    window.PRONTA = true;
+  })();
+</script>
+</body>
+</html>
