@@ -5,6 +5,9 @@
    nome/CPF, data e a caixa "Só as minhas visitas" (para corrigir nome, CPF, cadastro ou
    descrição). No alto, o botão "＋ Lançar visita" (a janela do visitas.js).
    O que mudou e por quê:
+     • 07/12/2026 (sql/36): a busca junta as linhas da planilha REGISTRO (cópia no banco,
+       só leitura, selo "Planilha") e o período vai até 1 ano. Antes era só o sistema novo,
+       e a aba ficava vazia no começo;
      • o antigo lia as últimas 3000 linhas da planilha; aqui o banco lê por período (até 62
        dias) e devolve no máximo 300 (regra do GUIA: nunca abrir a lista inteira de pessoas);
      • o Adm pode filtrar por servidor (no antigo, "Só as visitas" já mostrava as de todos);
@@ -50,7 +53,7 @@ const AtendHist = (() => {
           '<h2 style="margin:0;flex:1">Atendimentos</h2>' +
           (typeof Visitas !== 'undefined' ? '<button type="button" class="ok sm" id="ahNova">＋ Lançar visita</button>' : '') +
         '</div>' +
-        '<p class="sub">Leitura do REGISTRO DE ATENDIMENTOS (mais recentes primeiro).</p>' +
+        '<p class="sub">Leitura do REGISTRO DE ATENDIMENTOS (mais recentes primeiro). Abre com os últimos 30 dias; use "Mais antigos" ou as datas para voltar. Com nome ou CPF, dá para buscar qualquer data.</p>' +
         '<div class="g3">' +
           '<div><label for="ahq">Nome ou CPF</label><input id="ahq" placeholder="mín. 3 letras ou números"></div>' +
           '<div><label for="ahDe">De</label><input id="ahDe" type="date"></div>' +
@@ -94,10 +97,25 @@ const AtendHist = (() => {
     itens = r.itens || [];
     const caixa = $('ahr');
     if (!caixa) return;
+    // "Mostra parte e dá opção de pesquisar mais antigos" (Irving, 07/12/2026): a busca abre
+    // com os últimos 30 dias; o botão desce mais 30 dias antes do mais antigo que apareceu.
+    // Sem nome/CPF o banco vai até 1 ano atrás; com nome/CPF, sem limite (sql/36).
     caixa.innerHTML = '<div class="card">' +
-      (itens.length ? itens.map(itemHtml).join('') : '<p class="sub">Nada encontrado.</p>') +
-      (r.truncado ? '<p class="sub">Mostrando os ' + itens.length + ' mais recentes. Estreite as datas para ver o resto.</p>' : '') +
+      '<p class="sub" style="margin:0 0 8px">De ' + e(diaBr(r.de)) + ' até ' + e(diaBr(r.ate)) + ' · sistema novo e planilha REGISTRO</p>' +
+      (itens.length ? itens.map(itemHtml).join('') : '<p class="sub">Nada encontrado neste período.</p>') +
+      (r.truncado ? '<p class="sub">Mostrando os ' + itens.length + ' mais recentes deste período.</p>' : '') +
+      '<div class="acs"><button type="button" class="sec sm" id="ahAntigos">⏪ Mais antigos</button></div>' +
       '</div>';
+    $('ahAntigos').onclick = () => {
+      // Até = um dia antes do começo deste período (ou o dia do último mostrado, se cortou).
+      const base = r.truncado && itens.length ? itens[itens.length - 1].dia : r.de;
+      const ate = new Date(String(base).slice(0, 10) + 'T12:00:00');
+      if (!r.truncado) ate.setDate(ate.getDate() - 1);
+      const de = new Date(ate); de.setDate(de.getDate() - 30);
+      const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      $('ahAte').value = iso(ate); $('ahDe').value = iso(de);
+      busca($('ahAntigos'));
+    };
     caixa.querySelectorAll('[data-corrigir]').forEach(x => {
       x.onclick = () => corrigir(itens[Number(x.dataset.corrigir)]);
     });
@@ -106,13 +124,15 @@ const AtendHist = (() => {
   function itemHtml(x, i) {
     const vis = x.origem === 'VISITA';
     const dsf = x.origem === 'DSF';
+    const pla = x.origem === 'PLANILHA';   // linha da planilha REGISTRO (só leitura)
     const dem = x.demandas || [];
     return '<div class="cd" style="padding:14px">' +
       '<div class="row"><b style="flex:1">' + e(x.nome) + '</b>' +
-        '<small>' + e(diaBr(x.dia)) + ' · ' + e(horaDe(x.inicio)) + '</small></div>' +
+        '<small>' + e(diaBr(x.dia)) + (x.inicio ? ' · ' + e(horaDe(x.inicio)) : '') + '</small></div>' +
       '<div class="chips">' +
         '<span class="tg' + (x.tipo === 'PSICO' ? ' psi' : '') + '">' + (x.tipo === 'PSICO' ? 'Psicossocial' : 'Administrativo') + '</span>' +
         (vis ? '<span class="tg az">Visita</span>' : dsf ? '<span class="tg az">DSF</span>' : '') +
+        (pla ? '<span class="tg" title="Linha da planilha REGISTRO DE ATENDIMENTOS. Para corrigir, corrija na planilha.">Planilha</span>' : '') +
         '<span class="tg">' + e(x.cpf ? maskCpf(x.cpf) : 'sem CPF') + '</span>' +
         (x.servidor ? '<span class="tg">' + e(x.servidor) + '</span>' : '') +
       '</div>' +
