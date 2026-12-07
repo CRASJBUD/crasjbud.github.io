@@ -128,11 +128,14 @@ const FormRapido = (() => {
    */
   function mostrar(r, titulo, normal) {
     const j = App.janela('', true);
-    j.el.innerHTML = '<div class="row verTopo"><h2 style="margin:0;flex:1">✔ ' + e(titulo || 'Formulário') + ' pronto <small class="sub">· modo rápido</small></h2>' +
-      '<button type="button" class="ok" id="rImp" disabled>🖨 Imprimir</button>' +
+    // 07/12 (Irving: "isso tá estranho"): o título ficava espremido em 5 linhas ao lado dos 4
+    // botões. Agora o título ocupa a linha inteira e os botões vão embaixo dele.
+    j.el.innerHTML = '<div class="verTopo"><h2 style="margin:0 0 8px">✔ ' + e(titulo || 'Formulário') + ' pronto <small class="sub">· modo rápido</small></h2>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+      '<button type="button" class="ok" id="rImp" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> Imprimir</button>' +
       '<button type="button" class="sec" id="rSalvar" disabled title="Guarda o formulário como PDF no computador"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar PDF</button>' +
       (normal ? '<button type="button" class="sec" id="rNormal" title="Gera de novo pelo Google (modo normal)">Gerar no modo normal</button>' : '') +
-      '<button type="button" class="sec" id="rFechar">Fechar e seguir</button></div>' +
+      '<button type="button" class="sec" id="rFechar">Fechar e seguir</button></div></div>' +
       '<p class="sub" id="rAviso" style="margin:6px 0 0">Montando as folhas…</p>' +
       '<iframe id="rF" title="Formulário" style="width:100%;height:72vh;border:1px solid var(--bd,#e3e6ec);border-radius:12px;margin-top:10px;background:#525659"></iframe>';
     const q = s => j.el.querySelector(s), f = q('#rF');

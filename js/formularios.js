@@ -1279,10 +1279,12 @@ const Form = (() => {
     verUrl = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
     const nome = String(r.nomeArq || titulo || 'formulario');
 
-    j.el.innerHTML = '<div class="row verTopo"><h2 style="margin:0;flex:1">✔ ' + e(titulo || 'Formulário') + ' pronto</h2>' +
-      '<button type="button" class="ok" id="vImp">🖨 Imprimir</button>' +
-      '<a class="btnL" href="' + e(verUrl) + '" download="' + e(nome + '.pdf') + '">⬇ Baixar</a>' +
-      '<button type="button" class="sec" id="vFechar">Fechar e seguir</button></div>' +
+    // 07/12: igual à janela do modo rápido: título na linha de cima, botões embaixo (não esmaga o título).
+    j.el.innerHTML = '<div class="verTopo"><h2 style="margin:0 0 8px">✔ ' + e(titulo || 'Formulário') + ' pronto</h2>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+      '<button type="button" class="ok" id="vImp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> Imprimir</button>' +
+      '<a class="btnL" href="' + e(verUrl) + '" download="' + e(nome + '.pdf') + '"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Baixar</a>' +
+      '<button type="button" class="sec" id="vFechar">Fechar e seguir</button></div></div>' +
       '<iframe id="verF" title="Formulário" style="width:100%;height:72vh;border:1px solid var(--bd,#e3e6ec);border-radius:12px;margin-top:10px;background:#fff"></iframe>';
 
     j.el.querySelector('#vFechar').onclick = j.fechar;

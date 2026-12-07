@@ -99,7 +99,7 @@ main{max-width:1150px;margin:0 auto;padding:16px;min-width:0;transition:margin-l
 .nav button:hover{background:var(--bd)}.nav button.on{background:var(--card);color:var(--tx);opacity:1;box-shadow:0 1px 4px rgba(0,0,0,.1)}
 /* A faixa da Minha área e de Configurações (app.js, faixa): os nomes podem quebrar em 2 linhas. */
 .faixaG{max-width:820px}.faixaG button{white-space:normal;line-height:1.15;padding:4px 8px}
-html.t-sepia .nav,html.t-rose .nav,html.t-descanso .nav{background:var(--nav)}
+html.t-latte .nav,html.t-descanso .nav{background:var(--nav)}
 /* faixa amarela "você tem um atendimento aberto" (igual à de hoje): fica presa logo abaixo das abas */
 #meuAb{background:#fff4c9;border:1px solid #ecd27a;border-radius:14px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;position:sticky;top:calc(var(--hh,60px) + var(--nh,0px) + 8px);z-index:4;box-shadow:0 4px 12px rgba(0,0,0,.08)}
 
