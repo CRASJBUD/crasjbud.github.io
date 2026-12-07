@@ -58,6 +58,12 @@ const BD = (() => {
     }
   }
 
+  // 07/12: só olha se o navegador guardou uma sessão (sem chamar o banco), para a tela decidir
+  // se mostra a abertura "Preparando o sistema…" ou o login direto.
+  function temSessaoGuardada() {
+    try { return !!localStorage.getItem('cras-novo-sessao'); } catch (e) { return false; }
+  }
+
   // Ao abrir a página: se já há sessão guardada no navegador, devolve o contexto; senão, null.
   async function retomar() {
     const { data } = await cli.auth.getSession();
@@ -117,5 +123,5 @@ const BD = (() => {
     return j.dados;
   }
 
-  return { cli, carregou: true, emailDe, traduz, rpc, entrar, retomar, sair, trocarSenha, conferirSenha, ajudante };
+  return { cli, carregou: true, emailDe, traduz, rpc, entrar, retomar, temSessaoGuardada, sair, trocarSenha, conferirSenha, ajudante };
 })();

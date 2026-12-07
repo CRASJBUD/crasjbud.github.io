@@ -1,20 +1,22 @@
 /* =====================================================================================
    tema.js — os temas (igual ao de hoje) e a barrinha de escolha do menu da conta.
-   As classes ficam em css/temas.css (html.dark, html.t-sepia, html.t-rose, html.t-descanso);
+   As classes ficam em css/temas.css (html.dark, html.t-noite, html.t-sepia, html.t-rose, html.t-descanso);
    o "claro" é o padrão (sem classe). Aqui o tema é guardado por uma CHAVE
-   (claro/escuro/sepia/rose/descanso) e mapeado para a classe na hora de aplicar.
+   (claro/sepia/rose/descanso/escuro/noite) e mapeado para a classe na hora de aplicar.
    A chave fica no localStorage 'cras_tema' (o index.html aplica antes de desenhar a tela)
    e também nas preferências do usuário (BD.rpc('minhas_preferencias')).
    ===================================================================================== */
 const Tema = (() => {
   // [chave, rótulo] — a chave é o que vai para o banco e para o localStorage.
-  const TEMAS = [['claro', 'Claro'], ['escuro', 'Escuro'], ['sepia', 'Sépia'], ['rose', 'Rosé'], ['descanso', 'Descanso']];
+  // 07/12: o Escuro foi refeito (sem inverter a página) e entrou o Noite (Catppuccin Mocha).
+  // Ordem: os claros, depois os escuros.
+  const TEMAS = [['claro', 'Claro'], ['sepia', 'Sépia'], ['rose', 'Rosé'], ['descanso', 'Descanso'], ['escuro', 'Escuro'], ['noite', 'Noite']];
   // Cor do contorno de cada botão da barrinha.
-  const COR = { claro: '#4f8fe6', escuro: '#1d1d1f', sepia: '#8b6b43', rose: '#a7697a', descanso: '#5b8668' };
+  const COR = { claro: '#4f8fe6', escuro: '#57606a', sepia: '#8b6b43', rose: '#a7697a', descanso: '#5b8668', noite: '#8a6fe0' };
   // Chave → classe do <html>.
-  const CLASSE = { claro: '', escuro: 'dark', sepia: 't-sepia', rose: 't-rose', descanso: 't-descanso' };
+  const CLASSE = { claro: '', escuro: 'dark', sepia: 't-sepia', rose: 't-rose', descanso: 't-descanso', noite: 't-noite' };
   // De classe → chave (aceita valores antigos, por segurança).
-  const DE_CLASSE = { dark: 'escuro', 't-sepia': 'sepia', 't-rose': 'rose', 't-descanso': 'descanso' };
+  const DE_CLASSE = { dark: 'escuro', 't-sepia': 'sepia', 't-rose': 'rose', 't-descanso': 'descanso', 't-noite': 'noite' };
 
   function normaliza(k) { return CLASSE[k] !== undefined ? k : (DE_CLASSE[k] || 'claro'); }
   function atual() { try { return normaliza(localStorage.getItem('cras_tema') || 'claro'); } catch (e) { return 'claro'; } }

@@ -1,8 +1,19 @@
 /* =====================================================================================
-   temas.css — os temas de hoje. A classe vai no <html> (ex.: <html class="t-sepia">).
-   Os temas coloridos só trocam as variáveis de base.css.
-   O ESCURO é diferente: inverte a página inteira (é o jeito de hoje) e "desinverte" a marca e as imagens,
-   para as cores do logo continuarem certas.
+   temas.css — os temas. A classe vai no <html> (ex.: <html class="t-sepia">).
+   Todos os temas só trocam as variáveis de base.css (--bg, --card, --tx…).
+
+   07/12 (Irving: "verifique quais cores de temas fazem mais sucesso e refaça o modo escuro"):
+   • O ESCURO não inverte mais a página (o filtro "invert" deixava as cores lavadas, as fotos e
+     os PDFs estranhos e as cores de alerta trocadas). Agora é um tema de verdade, no estilo
+     dos escuros que mais fazem sucesso (GitHub "Dark Dimmed", Material Design): fundo
+     cinza-azulado bem escuro (nunca preto puro, que cansa a vista), texto cinza-claro (nunca
+     branco puro), cartões um pouco mais claros que o fundo e cores de destaque mais suaves.
+   • Tema novo NOITE: o escuro "Catppuccin Mocha" (um dos temas mais baixados de editores e
+     aplicativos), com fundo azul-arroxeado e destaques lilás.
+   • Os claros continuam: Sépia (papel envelhecido), Rosé ("Rosé Pine Dawn") e Descanso
+     ("Everforest" claro), que também estão entre os mais usados.
+   Nos dois escuros, as cores fixas das outras folhas de estilo (fundos brancos, etiquetas em
+   tom pastel, textos pretos) são trocadas logo abaixo, na parte "ESCUROS".
    ===================================================================================== */
 
 html.t-sepia{--bg:#f1e7d0;--card:#fbf4e4;--tx:#4b3a2a;--mut:#8a7356;--pri:#a0522d;--pri2:#7d3d1f;--soft:#f2e2c4;--bd:#e3d3b2;--inp:#f7eedb;--nav:#eadcbd;background:#f1e7d0}
@@ -10,5 +21,100 @@ html.t-rose{--bg:#faf4ed;--card:#fffaf3;--tx:#575279;--mut:#797593;--pri:#b4637a
 html.t-descanso{--bg:#efebd4;--card:#fdf6e3;--tx:#5c6a72;--mut:#829181;--pri:#35a77c;--pri2:#2b8a66;--soft:#e5ecd0;--bd:#e0dcc7;--inp:#f4f0d9;--nav:#e6e2cc;background:#efebd4}
 html.t-sepia header,html.t-rose header,html.t-descanso header{background:var(--card)}
 
-html.dark{filter:invert(.9) hue-rotate(180deg);background:#fff}
-html.dark .cmarca svg,html.dark img,html.dark canvas,html.dark video{filter:invert(1) hue-rotate(180deg)}
+/* ---------- ESCURO (estilo GitHub Dark Dimmed / Material) ---------- */
+html.dark{--bg:#1c2128;--card:#22272e;--tx:#cdd9e5;--mut:#8b98a5;--pri:#3f7fdc;--pri2:#6cb6ff;--soft:#243246;--bd:#373e47;--ok:#3f8f4a;--err:#d9534c;--inp:#2d333b;--nav:#2d333b;
+  --sh:0 1px 2px rgba(0,0,0,.35),0 6px 22px rgba(0,0,0,.3);
+  /* as cores das etiquetas (fundo transparente colorido + texto claro da mesma cor) */
+  --amF:rgba(227,179,65,.16);--amT:#e6c36a;--vmF:rgba(229,83,75,.18);--vmT:#f4a29c;--vdF:rgba(87,171,90,.18);--vdT:#8fd396;
+  --azF:rgba(83,155,245,.16);--azT:#93c2fa;--roF:rgba(176,131,240,.18);--roT:#cdb0f7;--neF:rgba(139,152,165,.16);
+  background:#1c2128;color-scheme:dark}
+
+/* ---------- NOITE (Catppuccin Mocha) ---------- */
+html.t-noite{--bg:#181825;--card:#1e1e2e;--tx:#cdd6f4;--mut:#9399b2;--pri:#8a6fe0;--pri2:#cba6f7;--soft:#2b2840;--bd:#313244;--ok:#3d9a5a;--err:#d9506b;--inp:#28283d;--nav:#313244;
+  --sh:0 1px 2px rgba(0,0,0,.4),0 6px 22px rgba(0,0,0,.35);
+  --amF:rgba(249,226,175,.14);--amT:#f9e2af;--vmF:rgba(243,139,168,.16);--vmT:#f38ba8;--vdF:rgba(166,227,161,.14);--vdT:#a6e3a1;
+  --azF:rgba(137,180,250,.15);--azT:#89b4fa;--roF:rgba(203,166,247,.16);--roT:#cba6f7;--neF:rgba(147,153,178,.16);
+  background:#181825;color-scheme:dark}
+
+/* =====================================================================================
+   ESCUROS: troca as cores fixas das outras folhas (base, fila, dia, alertas, telas…).
+   ":is(html.dark, html.t-noite)" vale para os dois temas escuros de uma vez.
+   ===================================================================================== */
+:is(html.dark,html.t-noite) header{background:color-mix(in srgb,var(--card) 88%,transparent)}
+:is(html.dark,html.t-noite) :is(.hbtn,.btnL,button.sec){background:var(--nav)}
+:is(html.dark,html.t-noite) :is(.hbtn,.btnL,button.sec):hover{background:var(--bd)}
+:is(html.dark,html.t-noite) button.ok:hover{background:#357a3f}
+:is(html.dark,html.t-noite) button.dang:hover{background:#b8433d}
+:is(html.dark,html.t-noite) :is(input,select,textarea):focus{background:var(--card)}
+:is(html.dark,html.t-noite) label,:is(html.dark,html.t-noite) .ftab label{color:var(--mut)}
+:is(html.dark,html.t-noite) :is(.menu,.mbox){box-shadow:0 12px 40px rgba(0,0,0,.5)}
+:is(html.dark,html.t-noite) .modal{background:rgba(0,0,0,.55)}
+:is(html.dark,html.t-noite) .menu button:hover{background:var(--nav)}
+
+/* mensagens e etiquetas */
+:is(html.dark,html.t-noite) .msg.err{background:var(--vmF);color:var(--vmT)}
+:is(html.dark,html.t-noite) .msg.ok{background:var(--vdF);color:var(--vdT)}
+:is(html.dark,html.t-noite) .msg.am{background:var(--amF);color:var(--amT);border-color:rgba(227,179,65,.45)}
+:is(html.dark,html.t-noite) :is(.tg,.stt,.aberto,.suas.p,.alNada span,.tp){background:var(--neF);color:var(--tx)}
+:is(html.dark,html.t-noite) :is(.tg.vd,.tg.pf,.suas){background:var(--vdF);color:var(--vdT)}
+:is(html.dark,html.t-noite) :is(.tg.am,.tg.tri,.tp.am,.aberto.am){background:var(--amF);color:var(--amT)}
+:is(html.dark,html.t-noite) :is(.tg.vm,.tg.docV,.docTot.docV b,.tp.vm,.aberto.vm){background:var(--vmF);color:var(--vmT);box-shadow:none}
+:is(html.dark,html.t-noite) :is(.tg.ro,.tg.psi){background:var(--roF);color:var(--roT)}
+:is(html.dark,html.t-noite) :is(.tg.cond,.tg.az){background:var(--azF);color:var(--azT)}
+:is(html.dark,html.t-noite) .tg.rev{background:var(--tx);color:var(--card)}
+:is(html.dark,html.t-noite) .feito{color:var(--vdT)}
+:is(html.dark,html.t-noite) .triL{color:var(--amT)}
+:is(html.dark,html.t-noite) :is(.cinzaL,.alSec small,.alRod){color:var(--mut)}
+
+/* barras e abas */
+:is(html.dark,html.t-noite) :is(.nav,.lado){background:var(--nav)}
+:is(html.dark,html.t-noite) :is(.nav,.lado) button{color:var(--mut)}
+:is(html.dark,html.t-noite) .nav button:hover{background:var(--bd)}
+:is(html.dark,html.t-noite) :is(.nav,.lado) button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+
+/* cartões, quadros e listas que eram brancos ou cinza-claros */
+:is(html.dark,html.t-noite) :is(.pr,.cd,.tile,.calc,.abrir,.ltab th,.avi.nl){background:var(--inp)}
+:is(html.dark,html.t-noite) :is(.crEst tr:last-child th,.crEst tr:last-child td){background:var(--inp)}
+:is(html.dark,html.t-noite) .tile:hover{background:var(--nav)}
+:is(html.dark,html.t-noite) .tile.on{background:var(--soft)}
+:is(html.dark,html.t-noite) :is(.ltab td,.ltab th,.relL){border-color:var(--bd)}
+:is(html.dark,html.t-noite) .abrir{border-color:var(--bd)}
+:is(html.dark,html.t-noite) .ciNomes .ciLinha:nth-child(even){background:var(--inp)}
+:is(html.dark,html.t-noite) .ciNomes .ciLinha.rep{background:var(--amF)}
+:is(html.dark,html.t-noite) :is(.pr.f,.alLimpo){background:var(--vdF);border-color:rgba(87,171,90,.4);color:var(--vdT)}
+:is(html.dark,html.t-noite) .alCond{background:var(--azF);border-color:rgba(83,155,245,.4);color:var(--azT)}
+:is(html.dark,html.t-noite) .alCond small{color:var(--azT);opacity:.8}
+:is(html.dark,html.t-noite) :is(.alAviso,.cdCf,.uniConf,.diaPend){background:var(--amF);border-color:rgba(227,179,65,.4);color:var(--amT)}
+:is(html.dark,html.t-noite) :is(.etab input.mud,.relL.relD input){background:var(--amF)}
+:is(html.dark,html.t-noite) .etab .fds{background:var(--vmF);color:var(--vmT)}
+
+/* fila */
+:is(html.dark,html.t-noite) #filaTira button{background:var(--inp)}
+:is(html.dark,html.t-noite) #filaTira.w-am{background:var(--amF)}
+:is(html.dark,html.t-noite) #filaTira.w-vm{background:var(--vmF)}
+:is(html.dark,html.t-noite) #filaTira .ft-f.f-ok{background:var(--card);color:var(--tx)}
+:is(html.dark,html.t-noite) #filaTira .ft-i.on{background:var(--pri)}
+:is(html.dark,html.t-noite) .cd.sem{background:var(--vmF);border-color:rgba(229,83,75,.45)}
+:is(html.dark,html.t-noite) .cd.at{background:var(--soft);border-color:var(--bd)}
+:is(html.dark,html.t-noite) .cd.w1{background:var(--amF);border-color:rgba(227,179,65,.5)}
+:is(html.dark,html.t-noite) .cd.w2{background:var(--vmF);border-color:rgba(229,83,75,.6)}
+:is(html.dark,html.t-noite) .pill{border-color:var(--bd)}
+:is(html.dark,html.t-noite) .pill:hover{background:var(--nav)}
+:is(html.dark,html.t-noite) .prio.p-sem{background:var(--vmF);color:var(--vmT)}
+:is(html.dark,html.t-noite) .ndot{box-shadow:0 0 0 2px var(--card)}
+:is(html.dark,html.t-noite) #meuAb{background:var(--amF);border-color:rgba(227,179,65,.45);color:var(--tx)}
+
+/* topo: comunicados, anotações, ICOM */
+:is(html.dark,html.t-noite) :is(#bAv.y,#bNota.on){background:var(--amF);color:var(--amT)}
+:is(html.dark,html.t-noite) #bAv.r{background:var(--vmF);color:var(--vmT)}
+:is(html.dark,html.t-noite) #bIcom.on{background:var(--amF);color:var(--amT);border-color:rgba(227,179,65,.5)}
+:is(html.dark,html.t-noite) #notaP{background:var(--card);border-color:var(--bd)}
+:is(html.dark,html.t-noite) #notaP textarea{background:var(--inp);border-color:var(--bd)}
+
+/* a marca do CRAS: o telhado e o nome eram pretos fixos */
+:is(html.dark,html.t-noite) .cmarca .teto{stroke:var(--tx)}
+:is(html.dark,html.t-noite) .cmarca .nm{color:var(--tx)}
+:is(html.dark,html.t-noite) .cmarca .lc{color:#ff6b6b}
+
+/* estilos escritos direto no HTML de algumas telas (fundo claro fixo) */
+:is(html.dark,html.t-noite) [style*="background:#fafafa"]{background:var(--inp)!important}

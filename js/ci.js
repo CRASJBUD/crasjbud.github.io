@@ -43,6 +43,49 @@ const Ci = (() => {
   function linhas(txt) { return String(txt || '').split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim().toUpperCase()).filter(Boolean); }
 
   /** 'dd/mm/aaaa' → 'aaaa-mm-dd' (ou ''). */
+  // ---------- data no formato brasileiro (07/12, Irving: "calendário da CI em formato USA") ----------
+  // O <input type="date"> mostra a data no formato do idioma do navegador (num Chrome em inglês,
+  // mm/dd/aaaa). Agora a pessoa vê e digita dd/mm/aaaa numa caixa de texto; o 📅 abre o
+  // calendário do navegador. A data "de verdade" (aaaa-mm-dd) continua no input escondido com o
+  // mesmo id (#ciData, #ciIni, #ciFim), então o resto do código não muda.
+  function dataBrHtml(id, rotulo) {
+    return '<div><label for="' + id + 'Tx">' + e(rotulo) + '</label>' +
+      '<div style="position:relative;display:flex;gap:4px;align-items:center">' +
+        '<input id="' + id + 'Tx" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">' +
+        '<button type="button" class="sec sm" data-cal="' + id + '" title="Abrir o calendário" aria-label="Abrir o calendário">📅</button>' +
+        '<input id="' + id + '" type="date" tabindex="-1" aria-hidden="true" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;margin:0">' +
+      '</div></div>';
+  }
+  function isoBr(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function maskDt(v) { const d = String(v || '').replace(/\D/g, '').slice(0, 8); return d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; }
+  /** dd/mm/aaaa válido (31/02 não passa) → aaaa-mm-dd; senão ''. */
+  function brParaIso(v) {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v || ''));
+    if (!m) return '';
+    const dt = new Date(+m[3], +m[2] - 1, +m[1], 12);
+    return dt.getFullYear() === +m[3] && dt.getMonth() === +m[2] - 1 && dt.getDate() === +m[1] ? m[3] + '-' + m[2] + '-' + m[1] : '';
+  }
+  const DATAS = ['ciData', 'ciIni', 'ciFim'];
+  function ligaDatas() {
+    DATAS.forEach(id => {
+      const tx = q('#' + id + 'Tx'), hd = q('#' + id), bt = q('[data-cal="' + id + '"]');
+      if (!tx || !hd) return;
+      tx.addEventListener('input', () => { tx.value = maskDt(tx.value); hd.value = brParaIso(tx.value); });
+      tx.addEventListener('blur', () => { if (tx.value && !hd.value) App.aviso('Data inválida: use dd/mm/aaaa.', 'err'); });
+      hd.addEventListener('change', () => { tx.value = isoBr(hd.value); });
+      hd.addEventListener('input', () => { tx.value = isoBr(hd.value); });
+      if (bt) bt.onclick = () => {
+        try { if (hd.showPicker) { hd.showPicker(); return; } } catch (x) { /* navegador antigo: cai no foco */ }
+        hd.focus(); hd.click();
+      };
+    });
+  }
+  /** Depois de o código pôr uma data no input escondido, a caixa de texto mostra a mesma. */
+  function sincDatas() { DATAS.forEach(id => { const tx = q('#' + id + 'Tx'), hd = q('#' + id); if (tx && hd) tx.value = isoBr(hd.value); }); }
+
+  /** Nome sem acento e em maiúscula, para o filtro da lista de nomes. */
+  function nrmF(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+
   function brIso(s) { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(String(s || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
 
   // ---------- estado ----------
@@ -96,10 +139,10 @@ const Ci = (() => {
         (C.assinatura ? '' : '<div class="pr">Falta preencher as assinaturas da CI (remetente e destinatário) em Configurações → Ajustes do sistema → CI.</div>') +
         '<div id="ciEd" class="pr hide"></div>' +
         '<div class="g3"><div><label for="ciNum">Número da CI</label><input id="ciNum" inputmode="numeric" maxlength="5"><small id="ciNumI"></small></div>' +
-        '<div><label for="ciData">Data da CI</label><input id="ciData" type="date"></div>' +
+        dataBrHtml('ciData', 'Data da CI') +
         '<div><label for="ciTipo">Tipo</label><select id="ciTipo"></select></div></div>' +
         '<div class="chips" id="ciChips" style="margin:6px 0"></div>' +
-        '<div id="ciBusca"><div class="g2"><div><label for="ciIni">Período – de</label><input id="ciIni" type="date"></div><div><label for="ciFim">até</label><input id="ciFim" type="date"></div></div>' +
+        '<div id="ciBusca"><div class="g2">' + dataBrHtml('ciIni', 'Período – de') + dataBrHtml('ciFim', 'até') + '</div>' +
           '<div class="acs"><button type="button" id="ciBB">Buscar nomes no sistema</button><button type="button" class="sec" id="ciMan">Criar CI manualmente</button>' +
           '<button type="button" class="sec sm" id="ciS0">Semana atual</button><button type="button" class="sec sm" id="ciS1">Semana anterior</button>' +
           '<label class="ck"><input type="checkbox" id="ciUni" checked>Remover repetidos</label></div></div></div>' +
@@ -126,9 +169,10 @@ const Ci = (() => {
     q('#ciQ').addEventListener('keydown', ev => { if (ev.key === 'Enter') pesq(q('#ciQB')); });
     ligaHist();
     ligaBlocos();
+    ligaDatas();
 
     q('#ciData').value = iso(new Date());
-    poeSemana(0);
+    poeSemana(0);   // poeSemana já chama sincDatas()
     tipoMuda();
     hist();
     checaNum();
@@ -148,7 +192,7 @@ const Ci = (() => {
     q('#ciFT').value = ft;
   }
 
-  function poeSemana(o) { const s = semana(o); q('#ciIni').value = s[0]; q('#ciFim').value = s[1]; }
+  function poeSemana(o) { const s = semana(o); q('#ciIni').value = s[0]; q('#ciFim').value = s[1]; sincDatas(); }
 
   function tipoMuda(manter) {
     const lv = ehLivre(), t = tipoAtual(), c = !!(t && t.custom);
@@ -211,7 +255,7 @@ const Ci = (() => {
   async function excluir(num, b) {
     if (!(await App.confirmar('Excluir a CI ' + num + '? O documento vai para a lixeira do Drive e os nomes saem do histórico.', 'Excluir', true))) return;
     const r = await com(b, () => BD.ajudante('ciExcluir', { numero: num }));
-    if (r) { C.hist = r; hist(); checaNum(); App.aviso('CI ' + num + ' excluída.', 'ok'); }
+    if (r) { App.aviso('CI ' + num + ' excluída.', 'ok'); await voltarInicio(); }
   }
 
   async function pesq(b) {
@@ -259,9 +303,12 @@ const Ci = (() => {
       return '<div class="fsec"><div class="row"><input value="' + e(bl.titulo) + '" data-bt="' + bi + '" style="font-weight:700"><small id="ciTot' + bi + '" style="white-space:nowrap"></small>' +
         '<button type="button" class="ghost sm" title="Desmarca quem já esteve em CI anterior" data-desm="' + bi + '">Desmarcar já incluídos</button>' +
         ((C.manual || C.edit) && C.blocos.length > 1 ? '<button type="button" class="ghost sm" data-rmb="' + bi + '">✕</button>' : '') + '</div>' +
-        '<div class="rlist" style="max-height:300px">' + (bl.nomes.map((n, i) => {
+        // 07/12 (Irving: "melhorar a rolagem dos nomes"): lista mais alta, a rolagem não passa
+        // para a página quando chega no fim, linhas listradas e um filtro para achar um nome.
+        (bl.nomes.length > 8 ? '<input class="ciFiltro" data-filtro="' + bi + '" placeholder="🔎 Filtrar nomes deste bloco" autocomplete="off">' : '') +
+        '<div class="rlist ciNomes" id="ciNomes' + bi + '">' + (bl.nomes.map((n, i) => {
           const pv = previasDe(n);
-          return '<div class="row" style="padding:3px 4px;' + (pv.length ? 'background:#fff8e1' : '') + '">' +
+          return '<div class="row ciLinha' + (pv.length ? ' rep' : '') + '" data-nm="' + e(nrmF(n.nome)) + '">' +
             '<input type="checkbox" style="width:auto"' + (n.on ? ' checked' : '') + ' data-on="' + bi + ':' + i + '">' +
             '<small style="width:26px;text-align:right">' + (i + 1) + '.</small>' +
             '<span style="flex:1' + (n.reg ? ';cursor:help' : '') + '"' + (n.reg ? ' title="' + e(n.reg) + '"' : '') + '>' + e(n.nome) +
@@ -285,6 +332,11 @@ const Ci = (() => {
     card.addEventListener('input', ev => {
       const t = ev.target;
       if (t.dataset.bt !== undefined) C.blocos[Number(t.dataset.bt)].titulo = t.value;
+      if (t.dataset.filtro !== undefined) {
+        // Filtro da lista: só esconde as linhas (nada é desmarcado nem apagado).
+        const f = nrmF(t.value.trim()), lista = q('#ciNomes' + t.dataset.filtro);
+        if (lista) lista.querySelectorAll('.ciLinha').forEach(l => { l.style.display = !f || l.dataset.nm.indexOf(f) >= 0 ? '' : 'none'; });
+      }
     });
     card.addEventListener('change', ev => {
       const t = ev.target;
@@ -336,19 +388,17 @@ const Ci = (() => {
   }
 
   /** Quando a CI saiu: histórico novo, aviso, link e o PDF na tela. */
-  function feito(r, n, onde) {
-    C.hist = r.historico;
-    hist();
+  // 07/12 (Irving: "ao gerar ou excluir CI, voltar para a tela inicial da CI"): depois de gerar,
+  // a tela volta ao começo (blocos limpos, próximo número livre, semana atual) e a CI gerada
+  // abre na janela para ver/imprimir. Ela também fica no histórico, logo abaixo.
+  async function voltarInicio() {
+    await carrega();
+    try { if (el && el.isConnected) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (x) { }
+  }
+  async function feito(r, n) {
     App.aviso(r.mensagem, 'ok');
-    q(onde).innerHTML = '<div class="feito">✔ ' + e(r.titulo) + ' <button type="button" class="sec sm" data-ver2="' + e(n) + '">📄 Ver / imprimir</button> ' +
-      '<a class="abrir" href="' + e(r.url) + '" target="_blank" rel="noopener">↗ Docs</a></div>';
-    q(onde).querySelector('[data-ver2]').onclick = ev => ver(n, ev.currentTarget);
+    await voltarInicio();
     ver(n);
-    if (C.edit) {
-      C.edit = null; C.editTipo = '';
-      q('#ciEd').classList.add('hide'); q('#ciCanc').classList.add('hide'); q('#ciNum').disabled = false;
-    }
-    checaNum();
   }
 
   /** "A CI n já existe": apagar a anterior e gerar esta, ou voltar ao próximo número livre. */
@@ -382,7 +432,7 @@ const Ci = (() => {
     const sel = q('#ciTipo');
     q('#ciNum').value = d.ci.numero;
     q('#ciNum').disabled = true;
-    if (brIso(d.ci.dataCI)) q('#ciData').value = brIso(d.ci.dataCI);
+    if (brIso(d.ci.dataCI)) { q('#ciData').value = brIso(d.ci.dataCI); sincDatas(); }
     q('#ciEd').innerHTML = '✏️ Editando a <b>CI ' + e(d.ci.numero) + '</b> (' + e(d.ci.tipo) + '). Ao gerar, o mesmo documento é reescrito (o link não muda).';
     q('#ciEd').classList.remove('hide');
     if (d.livre) {

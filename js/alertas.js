@@ -141,30 +141,44 @@ const Alertas = (() => {
     return p.length ? p.join(' ') : '<span class="sub">nada encontrado</span>';
   }
 
-  /** O conteúdo do bloco aberto. */
+  /** O conteúdo do bloco aberto.
+   *  07/12 (Irving, "melhorar a tela de alertas"): antes cada consulta vazia virava uma caixa
+   *  grande ("Nenhum registro…", "Nenhum prontuário…") do mesmo tamanho de um alerta de verdade,
+   *  e o que importava se perdia. Agora o que FOI ENCONTRADO vem primeiro, em destaque, e o que
+   *  foi conferido sem achar nada vira uma linha só de "✓ … nada", pequena e cinza. */
   function html(d) {
     if (!d) return '<div class="sub">' + (atual.buscando ? 'Consultando…' : 'Sem dados para mostrar.') + '</div>';
-    let h = '';
+    const achados = [], nada = [];
     if (d.semCpf) {
-      h += '<div class="pr">CPF não informado: a consulta por CPF não foi feita.</div>';
+      achados.push('<div class="alAviso">CPF não informado: a consulta por CPF (Unipessoal, Averiguação, Revisão) não foi feita.</div>');
     } else {
       const uni = d.uni || [];
-      h += uni.length
-        ? uni.map(x => '<div class="al ' + e(x.cor || 'cinza') + '"><span>' +
-            e(x.semStatus ? 'REGISTRO SEM STATUS PREENCHIDO' : (x.status || 'SEM STATUS')) + '</span><span>' +
-            e(x.aba) + ' · linha ' + e(x.linha) +
-            (x.url ? ' <a class="abrir" href="' + e(x.url) + '" target="_blank" rel="noopener">↗ Abrir planilha</a>' : '') +
-            '</span></div>').join('')
-        : '<div class="pr">Nenhum registro em UNIPESSOAL / AVERIGUAÇÃO.</div>';
-      if (uni.filter(x => x.aba === 'UNIPESSOAL').length > 1) {
-        h += '<div class="pr">⚠ Este CPF aparece em mais de uma linha da aba UNIPESSOAL (provável duplicidade na planilha). Confira e apague a repetida.</div>';
-      }
+      if (uni.length) {
+        achados.push(uni.map(x => '<div class="al ' + e(x.cor || 'cinza') + '"><span>' +
+          e(x.semStatus ? 'REGISTRO SEM STATUS PREENCHIDO' : (x.status || 'SEM STATUS')) + '</span><span class="alOnde">' +
+          e(x.aba) + ' · linha ' + e(x.linha) +
+          (x.url ? ' <a class="abrir" href="' + e(x.url) + '" target="_blank" rel="noopener">↗ Abrir planilha</a>' : '') +
+          '</span></div>').join(''));
+        if (uni.filter(x => x.aba === 'UNIPESSOAL').length > 1) {
+          achados.push('<div class="alAviso">⚠ Este CPF aparece em mais de uma linha da aba UNIPESSOAL (provável duplicidade na planilha). Confira e apague a repetida.</div>');
+        }
+      } else nada.push('Unipessoal / Averiguação');
+      if (!d.rev) nada.push('Revisão');
     }
-    if (d.rev) h += revHtml(d.rev);
-    if (d.cond) h += condHtml(d.cond);
-    h += '<h3>Prontuários SUAS (conferir manualmente)</h3>';
+    if (d.rev) achados.push(revHtml(d.rev));
+    if (d.cond) achados.push(condHtml(d.cond));
+    else nada.push('Condicionalidade');
     const su = d.suas || [];
-    h += su.length ? su.map(x => suasHtml(x)).join('') : '<div class="pr">Nenhum prontuário com este nome.</div>';
+    if (su.length) {
+      achados.push('<div class="alSec">Prontuários SUAS <small>· confira se é a mesma pessoa</small></div>' +
+        su.map(x => suasHtml(x)).join(''));
+    } else nada.push('Prontuário SUAS');
+    let h = achados.join('');
+    if (!achados.length) h += '<div class="alLimpo">✓ Nenhum alerta para esta pessoa.</div>';
+    if (nada.length) {
+      h += '<div class="alNada" title="Consultado nas planilhas da equipe, sem registro">' +
+        nada.map(n => '<span>✓ ' + e(n) + ': nada</span>').join('') + '</div>';
+    }
     return h;
   }
 
@@ -184,9 +198,9 @@ const Alertas = (() => {
       (r.status ? 'status: ' + e(r.status) : 'sem status') + ' · aba REVISÃO</span></div>';
   }
   function condHtml(c) {
-    return '<div class="pr" style="border-color:#bcd0f2;background:#eef4fd"><b>Condicionalidade:</b> ' +
-      e(String(c.texto || '').replace(/^Condicionalidade\s*-\s*/, '')) +
-      (c.url ? ' <a class="abrir" href="' + e(c.url) + '" target="_blank" rel="noopener">↗ Abrir planilha</a>' : '') +
+    return '<div class="alCond"><span><small>CONDICIONALIDADE</small>' +
+      e(String(c.texto || '').replace(/^Condicionalidade\s*-\s*/, '')) + '</span>' +
+      (c.url ? '<a class="abrir" href="' + e(c.url) + '" target="_blank" rel="noopener">↗ Abrir planilha</a>' : '') +
       '</div>';
   }
   function suasHtml(p) {
@@ -207,10 +221,10 @@ const Alertas = (() => {
   }
   function rodapeHtml() {
     const h = horaCopia(atual.d);
-    return '<div class="row" style="margin-top:8px;align-items:center;flex-wrap:wrap;gap:6px">' +
-      '<span class="sub" style="flex:1;min-width:180px">Os alertas servem só de apoio: nada impede o atendimento.' +
-      (h ? ' · cópia de ' + e(h) : ' · cópia ainda não feita') + '</span>' +
-      '<button type="button" class="sec sm" id="alRecopiar">Consultar de novo</button></div>';
+    return '<div class="alRod">' +
+      '<span>Só de apoio: nada impede o atendimento' +
+      (h ? ' · planilhas lidas às ' + e(h) : ' · planilhas ainda não lidas') + '</span>' +
+      '<button type="button" class="lnk sm" id="alRecopiar" title="Pede ao ajudante para ler as planilhas de novo">⟳ Consultar de novo</button></div>';
   }
   function ligaRodape() {
     const b = $('alRecopiar');

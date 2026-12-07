@@ -207,7 +207,10 @@ const Usuarios = (() => {
 
   function criarConta(alvo) {
     pedeSenha('Criar conta de ' + alvo.nome, async s => {
-      const ok = await App.tarefa(() => BD.ajudante('criarConta', { login: alvo.login, senha: s }).then(() => true));
+      const solta = App.bloquear('Criando a conta…');
+      let ok;
+      try { ok = await App.tarefa(() => BD.ajudante('criarConta', { login: alvo.login, senha: s }).then(() => true)); }
+      finally { solta(); }
       await carregar();
       if (ok) mostraAcesso(alvo.login, s, 'Conta criada');
     });
@@ -215,7 +218,11 @@ const Usuarios = (() => {
 
   function redefinir(alvo) {
     pedeSenha('Redefinir a senha de ' + alvo.nome, async s => {
-      const ok = await App.tarefa(() => BD.ajudante('redefinirSenha', { usuario_id: alvo.id, senha: s }).then(() => true));
+      // 07/12: tela travada com "carregando" até o ajudante responder (pode levar alguns segundos).
+      const solta = App.bloquear('Redefinindo a senha…');
+      let ok;
+      try { ok = await App.tarefa(() => BD.ajudante('redefinirSenha', { usuario_id: alvo.id, senha: s }).then(() => true)); }
+      finally { solta(); }
       await carregar();
       if (ok) mostraAcesso(alvo.login, s, 'Senha redefinida');
     });

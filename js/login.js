@@ -132,6 +132,8 @@ const Login = (() => {
     const a = $('nova1').value, b = $('nova2').value, erro = confereSenha(a, b);
     if (erro) return msg('mTrocar', erro);
     ocupado(true);
+    // 07/12: trava a tela inteira com "carregando" até o Supabase responder.
+    const solta = App.bloquear('Salvando a senha nova…');
     try {
       await BD.trocarSenha(a);
       $('nova1').value = ''; $('nova2').value = '';
@@ -140,6 +142,7 @@ const Login = (() => {
     } catch (e) {
       msg('mTrocar', e.message);
     } finally {
+      solta();
       ocupado(false);
     }
   }
@@ -159,6 +162,8 @@ const Login = (() => {
     const l = $('esqUsuario').value.trim();
     if (!l) return msg('mEsqueci', 'Digite o seu usuário.');
     ocupado(true);
+    // 07/12: o ajudante do Google pode levar alguns segundos: a tela fica travada até responder.
+    const solta = App.bloquear(esqPasso === 'A' ? 'Enviando o código…' : 'Trocando a senha…');
     try {
       if (esqPasso === 'A') {
         await BD.ajudante('senhaPedirCodigo', { login: l });
@@ -180,6 +185,7 @@ const Login = (() => {
     } catch (e) {
       msg('mEsqueci', e.message);
     } finally {
+      solta();
       ocupado(false);
     }
   }
@@ -192,20 +198,19 @@ const Login = (() => {
     App.abrir(ctx);
     if (typeof Topo !== 'undefined') { Topo.desenhaConta(u); Topo.iniciar(); }
     if (typeof Fila !== 'undefined') Fila.iniciar();
-    // Boas-vindas à versão 2.0: só uma vez por pessoa (sobre.js).
-    if (typeof Sobre !== 'undefined') Sobre.boasVindas(u);
+    // 07/12 (Irving): a mensagem de boas-vindas à versão 2.0 saiu (não abre mais ao entrar).
   }
 
-  // ---------- aviso da troca de sistema (06, 07 e 08/12/2026) ----------
-  // No sistema novo cada pessoa tem uma senha nova. Nesses dias a tela de login lembra o que
-  // fazer (o 06 entrou para o Irving conferir antes); depois a data passa e o aviso some sozinho.
-  const AVISO_LOGIN = { de: '2026-12-06', ate: '2026-12-08' };
+  // 07/12 (Irving): o aviso da troca de sistema na tela de login saiu (a troca já passou).
   /** O dia de hoje em Brasília, 'aaaa-mm-dd' (o computador pode estar com outro fuso). */
   function hojeBr(agora) {
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora || new Date()); }
     catch (e) { const d = agora || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   }
-  function avisoNoDia(dia) { return dia >= AVISO_LOGIN.de && dia <= AVISO_LOGIN.ate; }
+
+  // A abertura (igual à do antigo): cobre a tela com o símbolo e "Preparando o sistema…"
+  // enquanto a sessão guardada volta. Some com um esmaecer.
+  function abertura(on) { const a = $('abertura'); if (a) a.classList.toggle('sumir', !on); }
 
   // ---------- começo ----------
   async function iniciar() {
@@ -214,7 +219,6 @@ const Login = (() => {
     // passar do mouse e na tela Sobre, para conferir se a pessoa está com a tela atualizada.
     $('versao').textContent = 'versão ' + (typeof Sobre !== 'undefined' ? Sobre.NOME_VERSAO : CFG.VERSAO);
     $('versao').title = 'Versão da tela: ' + CFG.VERSAO;
-    $('avLogin').classList.toggle('hide', !avisoNoDia(hojeBr()));
     aplicaTema(Tema.atual());
 
     $('fEntrar').addEventListener('submit', aoEntrar);
@@ -236,7 +240,10 @@ const Login = (() => {
     const m = Sessao.venceu();
     if (m) { Sessao.parar(); await BD.sair(); return msg('mEntrar', m, 'info'); }
     // Sessão guardada no navegador: entra direto (sem pedir a senha de novo).
+    // Só mostra a abertura se TEM sessão guardada (sem ela, a tela de login aparece na hora).
+    const temSessao = BD.temSessaoGuardada ? BD.temSessaoGuardada() : true;
     ocupado(true, false);
+    if (temSessao) abertura(true);
     try {
       const c = await BD.retomar();
       if (c) abrir(c, false); else $('usuario').focus();
@@ -244,9 +251,10 @@ const Login = (() => {
       msg('mEntrar', e.message);
     } finally {
       ocupado(false, false);
+      abertura(false);
     }
   }
 
   document.addEventListener('DOMContentLoaded', iniciar);
-  return { sair, hojeBr, avisoNoDia };
+  return { sair, hojeBr };
 })();

@@ -460,8 +460,8 @@ const Uni = (() => {
     const txt = b.innerHTML;
     b.disabled = true; b.innerHTML = '<span class="spin"></span>';
     try {
-      const r = await BD.ajudante('formGerar', { id: y.id });
-      if (r) Form.mostrarPdf(r, tituloForm(y.tipo) + ' · ' + y.nome);
+      // 07/12: segue o modo escolhido na Minha área (rápido ou normal).
+      await Form.verDeNovo(y.id, tituloForm(y.tipo) + ' · ' + y.nome);
     } catch (err) {
       App.aviso((err && err.message) || String(err), 'err');
     } finally {

@@ -208,8 +208,8 @@ const Historico = (() => {
     const it = itens[i];
     if (!it || !it.tem_dados) return;
     await comTrava(b, 'Abrindo…', async () => {
-      const r = await BD.ajudante('formGerar', { id: it.id });
-      if (r) Form.mostrarPdf(r, (titulo(it.tipo) || it.tipo) + ' · ' + it.nome);
+      // 07/12: segue o modo escolhido na Minha área (rápido ou normal).
+      await Form.verDeNovo(it.id, (titulo(it.tipo) || it.tipo) + ' · ' + it.nome);
     });
   }
 

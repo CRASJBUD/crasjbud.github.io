@@ -88,11 +88,31 @@ const App = (() => {
     avisoT = setTimeout(() => el.classList.add('hide'), tipo === 'err' ? 6000 : 3000);
   }
 
-  // ---------- barra de carregando ----------
-  let ocupados = 0;
+  // ---------- carregando (igual ao sistema antigo) ----------
+  // 07/12 (Irving: "o loading do sistema antigo não foi copiado"): depois de 0,25 s esperando,
+  // aparece a barra fina do topo E o símbolo do CRAS animado no canto de baixo, e a tela fica
+  // "ocupada" (cursor de proibido, cliques bloqueados) para ninguém sair apertando tudo enquanto o
+  // banco responde. Os 0,25 s evitam piscar nas respostas rápidas. As janelas abertas (.modal)
+  // continuam clicáveis: uma confirmação pedida no meio da tarefa não fica presa.
+  // Trava de segurança, como no antigo: solta sozinho depois de 45 s.
+  let ocupados = 0, ocupT = null, ocupS = null;
+  function mostraOcupado(on) {
+    $('carreg').classList.toggle('hide', !on);
+    const p = $('carregP');
+    if (p) p.classList.toggle('hide', !on);
+    document.documentElement.classList.toggle('ocupado', on);
+  }
   function ocupado(sim) {
     ocupados = Math.max(0, ocupados + (sim ? 1 : -1));
-    $('carreg').classList.toggle('hide', ocupados === 0);
+    clearTimeout(ocupT);
+    if (ocupados > 0) {
+      ocupT = setTimeout(() => { if (ocupados > 0) mostraOcupado(true); }, 250);
+      if (!ocupS) ocupS = setTimeout(() => { ocupados = 0; ocupS = null; mostraOcupado(false); }, 45000);
+    } else {
+      mostraOcupado(false);
+      clearTimeout(ocupS);
+      ocupS = null;
+    }
   }
   // Roda uma tarefa com a barra ligada e mostra o erro (já em português) se der errado. Devolve o resultado ou undefined.
   async function tarefa(fn, msgOk) {
@@ -107,6 +127,27 @@ const App = (() => {
     } finally {
       ocupado(false);
     }
+  }
+
+  // ---------- tela travada com "carregando" ----------
+  // 07/12 (pedido do Irving): na troca de senha a pessoa clicava de novo ou fechava a janela antes
+  // da resposta chegar. Isto cobre a tela inteira (usa o mesmo fundo da janela, .modal) com a marca
+  // do CRAS fazendo a "onda" de carregando e um texto. Nada fecha com Esc nem com clique fora.
+  // Devolve uma função: chame-a para destravar (sempre num finally, para nunca ficar preso).
+  function bloquear(texto) {
+    const fundo = document.createElement('div');
+    fundo.className = 'modal';
+    fundo.style.zIndex = '200';   // por cima de qualquer janela aberta
+    fundo.innerHTML = '<div class="mbox" role="alertdialog" aria-busy="true" style="text-align:center;max-width:320px">' +
+      '<span class="cmarca cm-load" data-marca style="--w:90px"></span>' +
+      '<p style="margin:12px 0 0">' + esc(texto || 'Aguarde…') + '</p></div>';
+    document.body.appendChild(fundo);
+    if (typeof Marca !== 'undefined') Marca.desenhar(fundo);
+    // Tira o foco do botão clicado: Enter não dispara de novo enquanto espera.
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    ocupado(true);
+    let solto = false;
+    return () => { if (solto) return; solto = true; ocupado(false); fundo.remove(); };
   }
 
   // ---------- janela (modal) ----------
@@ -201,7 +242,7 @@ const App = (() => {
   window.addEventListener('error', ev => logErro((ev.filename || '').split('/').pop() + ':' + (ev.lineno || ''), ev.message || ev.error));
   window.addEventListener('unhandledrejection', ev => logErro('promessa', (ev.reason && (ev.reason.stack || ev.reason.message)) || ev.reason));
 
-  return { registrar, abrir, ir, esc, aviso, ocupado, tarefa, janela, confirmar, formHtml, lerForm, logErro, cfgFaixa, cfgLiga, ctx: () => ctx, atual: () => atual };
+  return { registrar, abrir, ir, esc, aviso, ocupado, tarefa, bloquear, janela, confirmar, formHtml, lerForm, logErro, cfgFaixa, cfgLiga, ctx: () => ctx, atual: () => atual };
 })();
 
 /* A tela "Início" e a "Atendimento" são uma só: sem atendimento aberto mostra o Início

@@ -249,14 +249,16 @@ const Icom = (() => {
     // conferido aqui, na hora de encerrar, para valer qualquer caminho que abriu o atendimento.
     let etapa = ic.etapa;
     if (etapa === 'TRIAGEM' && A && A.chegadaAberta && A.chegadaAberta() === ic.chegada) etapa = 'TRIAGEM + ATENDIMENTO';
-    if (dem === undefined) dem = A && A.demandasDe ? A.demandasDe(ic.chegada) : '';
+    if (dem === undefined) dem = A && A.demandasDe && ic.chegada ? A.demandasDe(ic.chegada) : '';
+    if (!dem && ic.dem) dem = ic.dem;   // veio da janela (passaProTopo): o que já tinha sido digitado
     gravar(null);
     bar();
     const d = new Date(ic.ini), g = new Date(f);
     modal({
       dia: hojeISO(), nome: ic.nome, cpf: ic.cpf,
       inicio: p2(d.getHours()) + ':' + p2(d.getMinutes()), fim: p2(g.getHours()) + ':' + p2(g.getMinutes()),
-      min: Math.max(1, Math.round((f - ic.ini) / 60000)), demandas: dem || '', etapa: etapa
+      min: Math.max(1, Math.round((f - ic.ini) / 60000)), demandas: dem || '', etapa: etapa,
+      nomeVazio: ic.nome === '(sem nome)', obs: ic.obs || ''
     }, true);
   }
 
@@ -317,6 +319,8 @@ const Icom = (() => {
     pre('#icMin', p.min);
     pre('#icDem', p.demandas);
     pre('#icEtapa', p.etapa);
+    pre('#icObs', p.obs);
+    if (p.nomeVazio) j.el.querySelector('#icNome').value = '';   // "(sem nome)" era só para o botão
 
     const cpf = j.el.querySelector('#icCpf');
     cpf.addEventListener('input', () => { cpf.value = cpfMascara(cpf.value); });
@@ -354,14 +358,34 @@ const Icom = (() => {
       t0 = Date.now();
       crono.textContent = '⏹ Encerrar';
       t = setInterval(() => {
-        if (!j.el.isConnected) { pararCrono(); return; }   // fechou a janela
+        if (!j.el.isConnected) { passaProTopo(); return; }   // fechou a janela com ele ligado
         const s = Math.floor((Date.now() - t0) / 1000);
         tempo.textContent = 'Ligado há ' + Math.floor(s / 60) + ':' + p2(s % 60);
       }, 1000);
       tempo.textContent = 'Ligado há 0:00';
     });
 
-    function fechar() { pararCrono(); j.fechar(); }
+    // 07/12 (Irving: "no ICOM tem um ligar cronômetro dentro da janelinha, mas se sair ele cai"):
+    // fechar a janela com o cronômetro ligado (Esc, clique fora ou Cancelar) não perde mais a
+    // chamada: ela passa para o cronômetro do topo (o botão do telefone, guardado no navegador),
+    // com o mesmo início e o que já foi digitado. Tocar no telefone encerra e abre esta janela
+    // já preenchida. Só Salvar desliga de vez.
+    function passaProTopo() {
+      if (!t) return;
+      pararCrono();
+      if (ler()) {   // já tem outra chamada no topo: não passa por cima dela
+        App.aviso('O cronômetro da janela foi descartado: já há uma chamada ICOM ligada no topo.', 'err');
+        return;
+      }
+      gravar({
+        ini: t0, nome: j.el.querySelector('#icNome').value.trim() || '(sem nome)', cpf: soDigitos(cpf.value),
+        chegada: null, etapa: j.el.querySelector('#icEtapa').value,
+        dem: j.el.querySelector('#icDem').value, obs: j.el.querySelector('#icObs').value
+      });
+      bar();
+      App.aviso('O cronômetro do ICOM continua no botão do telefone (no topo). Toque nele para encerrar e registrar.', 'ok');
+    }
+    function fechar(salvou) { if (salvou) pararCrono(); else passaProTopo(); j.fechar(); }
     // Veio do cronômetro: descartar perde a chamada, então pergunta antes (como o original).
     j.el.querySelector('[data-n]').onclick = async () => {
       if (auto && !(await App.confirmar('Descartar o registro desta chamada ICOM?', 'Descartar', true))) return;
@@ -389,7 +413,7 @@ const Icom = (() => {
           p_dia: dt.value || null
         });
         App.aviso(r.mensagem || 'Chamada registrada.', 'ok');
-        fechar();
+        fechar(true);
         mes = String(dt.value || '').slice(0, 7) || mes;
         if ($('icm')) $('icm').value = mes;
         carrega();

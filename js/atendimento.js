@@ -558,8 +558,8 @@ const Atendimento = (() => {
     const txt = b ? b.innerHTML : '';
     if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Abrindo…'; }
     try {
-      const r = await App.tarefa(() => BD.ajudante('formGerar', { id: g.id }));
-      if (r) Form.mostrarPdf(r, g.titulo || 'Formulário');
+      // 07/12: segue o modo escolhido na Minha área (rápido ou normal).
+      await App.tarefa(() => Form.verDeNovo(g.id, g.titulo || 'Formulário'));
     } finally {
       verAbrindo = 0;
       if (b && b.isConnected) { b.disabled = false; b.innerHTML = txt; }

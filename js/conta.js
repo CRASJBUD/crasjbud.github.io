@@ -63,8 +63,14 @@ const Conta = (() => {
       if (a.length < 6) return App.aviso('A senha precisa ter pelo menos 6 caracteres.', 'err');
       if (a !== b) return App.aviso('As duas senhas não são iguais.', 'err');
       q('[data-s]').disabled = true;
-      // Primeiro confere a senha atual; só então troca.
-      const ok = await App.tarefa(() => BD.conferirSenha(login(), at).then(() => BD.trocarSenha(a)).then(() => true), 'Senha trocada.');
+      // 07/12: a tela fica travada com "carregando" até o Supabase responder (antes dava para
+      // clicar de novo ou fechar a janela no meio). Destrava no finally, dê certo ou errado.
+      const solta = App.bloquear('Trocando a sua senha…');
+      let ok;
+      try {
+        // Primeiro confere a senha atual; só então troca.
+        ok = await App.tarefa(() => BD.conferirSenha(login(), at).then(() => BD.trocarSenha(a)).then(() => true), 'Senha trocada.');
+      } finally { solta(); }
       if (q('[data-s]')) q('[data-s]').disabled = false;
       if (ok) j.fechar();
     };

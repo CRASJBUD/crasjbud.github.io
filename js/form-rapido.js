@@ -14,9 +14,9 @@
    A escolha fica nas preferências do usuário no banco (a mesma coluna do tema e do som), então
    vale em qualquer computador. Começa desligada para todos.
 
-   Só o formulário gerado agora, na tela de preencher, sai no modo rápido. Reimprimir pelo
-   histórico continua no modo normal, porque o banco não devolve para a tela a assinatura e a
-   data guardadas naquele formulário antigo.
+   07/12: reimprimir pelo histórico ("ver de novo", "Imprimir de novo") também segue a escolha
+   (prepararSalvo + Form.verDeNovo). Formulário importado da base antiga, sem a assinatura
+   guardada, continua saindo no modo normal.
    ===================================================================================== */
 const FormRapido = (() => {
   const e = App.esc;
@@ -90,6 +90,37 @@ const FormRapido = (() => {
     return { chave, dados, nomeArq };
   }
 
+  /**
+   * 07/12 (Irving: "ver de novo e imprimir pelo histórico não vai pelo modo selecionado"):
+   * refaz um formulário JÁ SALVO no modo rápido, com a assinatura e a data guardadas nele
+   * (formulario_reimprimir, sql/38), igual ao que o ajudante faz no modo normal.
+   * Devolve { chave, dados, nomeArq } ou null quando este formulário não dá para o modo
+   * rápido (importado da base antiga, sem assinatura guardada, ou tipo sem modelo): aí quem
+   * chamou usa o modo normal.
+   */
+  async function prepararSalvo(id) {
+    const s = await BD.rpc('formulario_reimprimir', { p_id: id });
+    if (!s || !s.tipo) return null;
+    const form = String(s.tipo || '').toUpperCase();
+    if (!serve(form) || !s.ass || typeof s.ass !== 'object') return null;
+    const ctx = {
+      form: form,
+      p: s.p && Object.keys(s.p).length ? s.p : { nome: s.nome, cpf: s.cpf },
+      comp: s.comp || { membros: [] },
+      f: s.f || {},
+      ass: s.ass || {},
+      hoje: s.hoje || '',
+      cras: crasNome(),
+      crit: s.criterios || []
+    };
+    if (ctx.form === 'CERT') PsiDados.certFil(ctx.f);
+    const chave = PsiDados.modeloChave(ctx.form, ctx.f);
+    if (!chave) return null;
+    const dados = PsiDados.dados(ctx);
+    const nomeArq = String(ctx.p.nome || s.nome || '').trim().toUpperCase() + ' - ' + (PsiDados.nomes[chave] || chave) + ' - ' + carimbo();
+    return { chave, dados, nomeArq };
+  }
+
   // ---------- a janela com as folhas ----------
   /**
    * Mostra o formulário montado. r = o que preparar() devolveu.
@@ -99,6 +130,7 @@ const FormRapido = (() => {
     const j = App.janela('', true);
     j.el.innerHTML = '<div class="row verTopo"><h2 style="margin:0;flex:1">✔ ' + e(titulo || 'Formulário') + ' pronto <small class="sub">· modo rápido</small></h2>' +
       '<button type="button" class="ok" id="rImp" disabled>🖨 Imprimir</button>' +
+      '<button type="button" class="sec" id="rSalvar" disabled title="Guarda o formulário como PDF no computador">💾 Salvar PDF</button>' +
       (normal ? '<button type="button" class="sec" id="rNormal" title="Gera de novo pelo Google (modo normal)">Gerar no modo normal</button>' : '') +
       '<button type="button" class="sec" id="rFechar">Fechar e seguir</button></div>' +
       '<p class="sub" id="rAviso" style="margin:6px 0 0">Montando as folhas…</p>' +
@@ -110,6 +142,17 @@ const FormRapido = (() => {
       try { f.contentWindow.focus(); f.contentWindow.print(); }
       catch (err) { App.aviso('Não consegui abrir a impressão. Tente de novo.', 'err'); }
     };
+    // 07/12 (pedido do Irving): botão Salvar. O modo rápido não tem arquivo PDF pronto (as folhas
+    // são montadas aqui no navegador, sem o Google). Gerar o PDF dentro da tela exigiria uma
+    // biblioteca pesada e mudaria o desenho; o "Salvar como PDF" do próprio navegador sai igual
+    // à impressão e já vem com o nome do arquivo (o título da página = nome do PDF do ajudante).
+    q('#rSalvar').onclick = () => {
+      App.aviso('Na janela que abrir, em "Destino", escolha "Salvar como PDF" e clique em Salvar.', 'ok');
+      setTimeout(() => {
+        try { f.contentWindow.focus(); f.contentWindow.print(); }
+        catch (err) { App.aviso('Não consegui abrir a janela de salvar. Tente de novo.', 'err'); }
+      }, 400);
+    };
     f.onload = async () => {
       try {
         const w = f.contentWindow;
@@ -119,6 +162,7 @@ const FormRapido = (() => {
         const res = await w.montar(r.chave, r.dados);
         if (!j.el.isConnected) return; // fechou a janela no meio
         q('#rImp').disabled = false;
+        q('#rSalvar').disabled = false;
         q('#rAviso').textContent = res.folhas + ' folha(s). Na impressão: margens "Nenhuma" e escala 100% (ou "Ajustar à largura").' +
           (res.avisos && res.avisos.length ? ' Atenção: ' + res.avisos.join(' · ') : '');
         if (res.avisos && res.avisos.length) App.logErro('form-rapido:avisos', r.chave + ': ' + res.avisos.join(' | '));
@@ -132,5 +176,5 @@ const FormRapido = (() => {
     f.src = 'rapido/folhas.html';
   }
 
-  return { ligado, ligar, serve, usar, preparar, mostrar };
+  return { ligado, ligar, serve, usar, preparar, prepararSalvo, mostrar };
 })();

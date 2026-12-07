@@ -3,20 +3,24 @@
    Copiado do CSS de hoje (aparencia/estilo-atual.css: .etab, .etab.euTab, .euMesBx, .hdrA,
    .acW) para a tabela ficar igual à que a equipe já conhece.
    ===================================================================================== */
-.etabw{overflow:auto;margin-top:12px;border:1px solid #e3e5ea;border-radius:8px;max-width:100%}
+.etabw{overflow:auto;margin-top:12px;border:1px solid var(--bd);border-radius:8px;max-width:100%}
 .etab{border-collapse:collapse;font-size:13px}
-.etab th,.etab td{border:1px solid #e3e5ea;padding:2px;text-align:center;min-width:34px}
-.etab th{background:#f6f7f9;font-weight:600;color:#4a4f58}
+/* 07/12 (Irving: "a cor do campo preenchível na estatística ficou estranha"): as cores eram fixas
+   (cinza frio), e nos temas Sépia/Rosé/Descanso o campo de digitar ficava amarelado no meio de
+   dias cinza-azulados. Agora tudo usa as cores do tema: o campo de digitar é a cor do cartão
+   (claro), o que não se digita (dia fora, fórmula) é a cor do fundo, e o cabeçalho a da barra. */
+.etab th,.etab td{border:1px solid var(--bd);padding:2px;text-align:center;min-width:34px;background:var(--card)}
+.etab th{background:var(--nav);font-weight:600;color:var(--tx)}
 .etab th.fix{position:sticky;left:0;z-index:1;text-align:left;padding:4px 8px;min-width:150px;white-space:nowrap}
 .etab .fds{background:#fde2e2;color:#b42318}
 .etab input{width:34px;padding:3px 0;text-align:center;border:0;background:transparent;font-size:13px;margin:0}
-.etab input:focus{outline:2px solid #2f6fed;background:#fff}
+.etab input:focus{outline:2px solid var(--pri);background:var(--card)}
 .etab input.mud{background:#fff4c2}
 /* Dia antes do início do sistema novo ou dia que ainda não chegou: sem campo para digitar. */
-.etab input:disabled{color:#9aa0aa;cursor:not-allowed}
-.etab td.fora{background:#f3f4f7}
+.etab input:disabled{color:var(--mut);cursor:not-allowed}
+.etab td.fora{background:var(--bg)}
 /* Linhas de fórmula (7, 15, 17, 18): calculadas na tela, cinza como no antigo. */
-.etab td.ff,.etab th.ff{background:#f3f4f7;color:#5b616b}
+.etab td.ff,.etab th.ff{background:var(--bg);color:var(--tx)}
 /* 06/12: a coluna Total ficava branca no meio dos dias cinza (num mês antigo, todos os dias são
    "fora" e só o Total sobrava branco, parecendo erro). Agora ela tem a cor própria, a mesma em
    todo mês e em todo tema (usa as variáveis do tema), e uma borda à esquerda que a separa dos dias. */

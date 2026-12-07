@@ -86,7 +86,9 @@ const Form = (() => {
     'f.decisao': ['Decisão', 'par', [['', '— sem decisão agora —'], ['DEFERIDO', 'DEFERIDO'], ['INDEFERIDO', 'INDEFERIDO']]], 'f.parecer': ['', 'area']
   };
   PSI_C['c.moradia.sit'] = ['Situação', 'sel', PSI_L.sit];
-  PSI_C['c.moradia.valor'] = ['Valor R$ (aluguel / financiamento)', 'num'];
+  // 07/12 (Irving): o valor do aluguel/financiamento ganhou a máscara de dinheiro (1.234,56),
+  // a mesma da renda. Vazio continua vazio (não vira 0,00): só tem valor quem paga.
+  PSI_C['c.moradia.valor'] = ['Valor R$ (aluguel / financiamento)', 'rs'];
   PSI_C['c.moradia.hab'] = ['Habitação', 'sel', PSI_L.hab];
   PSI_C['c.benOutro'] = ['Outro benefício', 't'];
   for (let k = 2; k <= 6; k++) {
@@ -287,7 +289,7 @@ const Form = (() => {
       return '<label class="ck" style="margin-top:26px"><input type="checkbox" data-b="' + k + '" ' + (v ? 'checked' : '') +
         (k === 'f.familiar' ? ' data-redraw="1"' : '') + '>' + e(c[0]) + '</label>';
     } else if (c[1] === 'rs') {
-      h = '<input data-b="' + k + '" value="' + e(rsFmt(v, k !== 'f.c1valor')) + '" inputmode="numeric" data-mask="rs">';
+      h = '<input data-b="' + k + '" value="' + e(rsFmt(v, k !== 'f.c1valor' && k !== 'c.moradia.valor')) + '" inputmode="numeric" data-mask="rs">';
     } else {
       h = '<input data-b="' + k + '" value="' + e(v == null ? '' : v) + '" ' + psiMask(c[1]) + '>';
     }
@@ -1062,7 +1064,7 @@ const Form = (() => {
         if (t.dataset.mask === 'cpf') t.value = maskCpf(t.value);
         else if (t.dataset.mask === 'tel') t.value = maskTel(t.value);
         else if (t.dataset.mask === 'dt') t.value = maskData(t.value);
-        else if (t.dataset.mask === 'rs') t.value = maskRS(t.value);
+        else if (t.dataset.mask === 'rs') t.value = (t.dataset.b === 'c.moradia.valor' && !/\d/.test(t.value)) ? '' : maskRS(t.value);
         // campo de tamanho fixo completo → o cursor pula para o próximo (CPF, data, celular)
         if (t.dataset.pula) {
           const mx = +t.getAttribute('maxlength');
@@ -1209,6 +1211,31 @@ const Form = (() => {
     if (r2 && r2.aviso) App.aviso(r2.aviso, 'ok');
   }
 
+  /**
+   * 07/12 (Irving): "ver de novo" e "Imprimir de novo" de um formulário JÁ SALVO, no modo que
+   * a pessoa escolheu na Minha área. Modo rápido: monta aqui (FormRapido.prepararSalvo); se
+   * não der (formulário antigo, sem modelo, erro), cai no normal sem perguntar.
+   * Modo normal: o ajudante refaz o PDF (como sempre). Erro sobe para quem chamou.
+   */
+  async function verDeNovo(id, titulo) {
+    titulo = titulo || 'Formulário';
+    const normal = async () => {
+      const r = await BD.ajudante('formGerar', { id: id });
+      if (r) { mostrarPdf(r, titulo); if (r.aviso) App.aviso(r.aviso, 'ok'); }
+      return r;
+    };
+    if (typeof FormRapido !== 'undefined' && FormRapido.ligado()) {
+      let rap = null;
+      try { rap = await FormRapido.prepararSalvo(id); }
+      catch (err) { App.logErro('form-rapido:reimprimir', String(id) + ': ' + (err && err.message || err)); rap = null; }
+      if (rap) {
+        FormRapido.mostrar(rap, titulo, () => App.tarefa(normal));
+        return true;
+      }
+    }
+    return normal();
+  }
+
   // =====================================================================================
   // PDF na tela (PDF.js) — igual ao sistema atual
   // =====================================================================================
@@ -1319,6 +1346,7 @@ const Form = (() => {
   return {
     abrir: abrir,
     mostrarPdf: mostrarPdf,
+    verDeNovo: verDeNovo,
     aberto: () => !!P,
     consultaNaDesc: consultaNaDesc,
     titulo: fm => (PSI_DEF[fm] ? PSI_DEF[fm].t : ''),

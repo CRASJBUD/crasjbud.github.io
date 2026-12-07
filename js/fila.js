@@ -263,13 +263,12 @@ const Fila = (() => {
         const mm = Math.max(0, Math.round((Date.now() - new Date(x.desde).getTime()) / 60000));
         return '<div class="cd at"><b>' + e(x.nome) + '</b>' +
           '<div class="chips"><span class="aberto ' + clsT(mm) + '">' + e(x.servidor) + ' · há ' + e(fmtT(mm)) + '</span></div>' +
-          (x.minha ? '<div class="acs"><button type="button" class="sm" data-meuab="' + e(x.id) + '">Abrir</button></div>'
-            : '<div class="acs"><button type="button" class="sec sm" data-assumir="' + e(x.id) + '">Assumir</button>' +
-              '<button type="button" class="ghost sm" data-encerrar="' + e(x.id) + '" title="Encerrar sem demandas (vai para o REGISTRO)">Encerrar</button></div>') + '</div>';
+          // 07/12 (Irving: "tirar o encerrar e assumir da fila"): na fila fica só o "Abrir" do
+          // próprio atendimento. Assumir ou encerrar o de outra pessoa continua na tela do Dia,
+          // com a confirmação digitada (ASSUMIR / FINALIZAR), que evita clique sem querer.
+          (x.minha ? '<div class="acs"><button type="button" class="sm" data-meuab="' + e(x.id) + '">Abrir</button></div>' : '') + '</div>';
       }).join('') : '<p class="sub">Ninguém em atendimento agora.</p>';
       el.querySelectorAll('[data-meuab]').forEach(b => b.onclick = () => App.ir('atendimento', { atdId: b.dataset.meuab }));
-      el.querySelectorAll('[data-assumir]').forEach(b => b.onclick = () => assumir(b.dataset.assumir));
-      el.querySelectorAll('[data-encerrar]').forEach(b => b.onclick = () => encerrarOutro(b.dataset.encerrar));
       return;
     }
     // A lista fica sempre aberta, como no sistema de hoje (o "Recolher / Ver fila" foi tirado lá).
@@ -297,21 +296,8 @@ const Fila = (() => {
     const r = await App.tarefa(() => BD.rpc('atd_puxar', { p_chegada: id }), 'Atendimento aberto.');
     if (r) { await carregar(); App.ir('atendimento'); }
   }
-  async function assumir(id) {
-    const r = await App.tarefa(() => BD.rpc('atd_assumir', { p_atd: id }), 'Atendimento assumido.');
-    if (r) { await carregar(); App.ir('atendimento'); }
-  }
-  // Encerrar o atendimento aberto de OUTRA pessoa, sem demandas (Parte 5a). O Irving pediu:
-  // qualquer usuário pode; o banco registra quem encerrou na descrição e no log. O atendimento
-  // vai para o REGISTRO com G..J vazios e a pessoa fica ATENDIDA.
-  async function encerrarOutro(id) {
-    const ok = await App.confirmar('Encerrar este atendimento sem demandas? ' +
-      'Ele vai para o REGISTRO com a observação de que não foi finalizado por quem atendia, e quem encerrou fica registrado.',
-      'Encerrar sem demandas', true);
-    if (!ok) return;
-    const r = await App.tarefa(() => BD.rpc('atd_finalizar_outro', { p_atendimento: id }));
-    if (r) { await carregar(); App.aviso(r.mensagem || 'Atendimento encerrado.', 'ok'); }
-  }
+  // 07/12: o "Assumir" e o "Encerrar" saíram da fila (ficam na tela do Dia, com a confirmação
+  // digitada). As funções foram junto, para não sobrar código sem uso.
   // Excluir da fila (chamado pela triagem, no atendimento.js).
   async function excluir(id) {
     const item = (dados.itens || []).find(i => i.id === id);
@@ -420,9 +406,12 @@ const Fila = (() => {
     }
     App.aviso(r.mensagem, 'ok');
     limpaBolha();
+    // 07/12 (Irving: "adicionar pessoa não fecha sozinho"): deu certo, a bolha fecha na hora.
+    // Para pôr outra pessoa, é só clicar no ＋ de novo.
+    clearTimeout(bolT); clearTimeout(bolL);
+    $('bolha').classList.add('hide');
     await carregar();
     if (acao === 'ATENDER') App.ir('atendimento');
-    $('cpf').focus();
   }
 
   // ---------- faixa amarela (#meuAb) ----------
