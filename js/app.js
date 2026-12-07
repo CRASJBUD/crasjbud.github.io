@@ -46,8 +46,16 @@ const App = (() => {
     atual = id;
     $('nav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === id));
     navMostra();
-    const el = $('vista');
+    let el = $('vista');
     el.innerHTML = '';
+    // 07/12 (Irving): a Minha área virou um lugar só, com uma faixa no alto que troca entre
+    // Meus dados, Minha estatística, Comunicados e orientações e Sugestões e bugs. A faixa é
+    // posta aqui, em volta da tela, para cada tela continuar igual (recebe a caixa de baixo).
+    if (MINHA.some(t => t[0] === id)) {
+      el.innerHTML = faixa(MINHA, id) + '<div></div>';
+      faixaLiga(el);
+      el = el.lastElementChild;
+    }
     v.abrir(el, ctx, dados);
     // A gaveta fica do lado Histórico quando a tela é do Histórico (Formulários…).
     if (typeof Fila !== 'undefined' && Fila.vista) Fila.vista(id);
@@ -60,15 +68,23 @@ const App = (() => {
   // ---------- Configurações (só Adm): Usuários e Ajustes juntos, como hoje ----------
   // As duas telas não ficam na barra de abas; abrem pelo menu da conta → Configurações.
   // Esta faixa, no alto das duas, troca de uma para a outra.
-  function cfgFaixa(atualId) {
-    return '<div class="lado" style="max-width:440px">' +
-      [['usuarios', 'Usuários e assinaturas'], ['config', 'Ajustes do sistema']]
-        .map(t => '<button type="button" data-cfgv="' + t[0] + '"' + (t[0] === atualId ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') +
+  // 07/12 (Irving): "Falta lançar na planilha" saiu do menu da conta e veio para cá.
+  const CFG_TELAS = [['usuarios', 'Usuários e assinaturas'], ['config', 'Ajustes do sistema'], ['pendencias', 'Falta lançar na planilha']];
+  // A Minha área (07/12): as telas pessoais juntas.
+  const MINHA = [['minha', 'Meus dados'], ['estatistica', 'Minha estatística'], ['com', 'Comunicados e orientações'], ['sug', 'Sugestões e bugs']];
+  // A faixa de botões no alto (classe .lado, a mesma da gaveta da fila). Só as telas que a pessoa pode abrir.
+  function faixa(telas, atualId) {
+    const u = ctx && ctx.usuario;
+    const ok = telas.filter(t => vistas.some(v => v.id === t[0] && (!u || v.pode(u))));
+    return '<div class="lado faixaG" style="grid-template-columns:repeat(' + ok.length + ',1fr)">' +
+      ok.map(t => '<button type="button" data-cfgv="' + t[0] + '"' + (t[0] === atualId ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') +
       '</div>';
   }
-  function cfgLiga(raiz) {
+  function faixaLiga(raiz) {
     raiz.querySelectorAll('[data-cfgv]').forEach(b => b.addEventListener('click', () => { if (b.dataset.cfgv !== atual) ir(b.dataset.cfgv); }));
   }
+  function cfgFaixa(atualId) { return faixa(CFG_TELAS, atualId); }
+  function cfgLiga(raiz) { faixaLiga(raiz); }
 
   // ---------- texto seguro ----------
   // Todo texto vindo do banco passa por aqui antes de ir para o HTML (evita que um nome com "<" quebre a tela).

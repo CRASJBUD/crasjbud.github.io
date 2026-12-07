@@ -1,7 +1,7 @@
 /* =====================================================================================
    minha-area.js — PARTE 6b: a "Minha área" (menu da conta → Minha área).
    É o rEu/euPrev/euAss do sistema antigo (Index.html antigo ~1902–1907, 1920–1921):
-     • nome · login · perfil e o atalho "📊 Ver minha estatística do mês";
+     • nome · login · perfil, Trocar a minha senha e "Consulta ↔ descrição" (07/12);
      • "Assinatura e senha": a função (cargo) e o registro que saem nos formulários;
      • "Como gerar os formulários": modo normal (Google) ou rápido (HTML), ver form-rapido.js.
    A senha usa a janela que já existe (Conta.trocarSenha): não há outro caminho de senha.
@@ -24,7 +24,12 @@ const MinhaArea = (() => {
     el.innerHTML =
       '<div class="card"><h2>Minha área</h2>' +
         '<p class="sub">' + e(u.nome) + ' · ' + e(u.login) + ' · ' + e(PERF_TXT[u.perfil] || u.perfil) + '</p>' +
-        '<button type="button" class="sec sm" id="euEst">📊 Ver minha estatística do mês</button>' +
+        // 07/12 (Irving): Trocar senha e "Consulta ↔ descrição" saíram do menu da conta e vieram para cá.
+        // A estatística, os comunicados e as sugestões ficam na faixa do alto (app.js, MINHA).
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+          '<button type="button" class="sec sm" id="euSenhaR">Trocar a minha senha</button>' +
+          (typeof Topo !== 'undefined' && Topo.toggleElo ? '<button type="button" class="sec sm" id="euElo"></button>' : '') +
+        '</div>' +
       '</div>' +
       '<div class="card">' +
         '<div class="row">' +
@@ -60,7 +65,21 @@ const MinhaArea = (() => {
 
     const q = s => el.querySelector(s);
     const prev = () => { q('#euP').textContent = 'Fica assim: ' + assinatura(u.nome, q('#euF').value, q('#euR').value); };
-    q('#euEst').onclick = () => App.ir('estatistica');
+    q('#euSenhaR').onclick = () => Conta.trocarSenha();
+    const elo = q('#euElo');
+    if (elo) {
+      const desenhaElo = () => {
+        const ok = Topo.eloLigado();
+        elo.textContent = '🔗 Consulta ↔ descrição: ' + (ok ? 'ligadas' : 'separadas');
+        elo.title = ok ? 'A observação do Formulário de Consulta e a descrição do atendimento andam juntas. Clique para separar.'
+          : 'A observação do Formulário de Consulta e a descrição do atendimento estão separadas. Clique para ligar de novo.';
+      };
+      elo.onclick = () => Topo.toggleElo();
+      // O topo avisa quando muda (o evento fica só enquanto a tela está aberta).
+      const ouvir = () => { if (!elo.isConnected) { document.removeEventListener('cras-elo', ouvir); return; } desenhaElo(); };
+      document.addEventListener('cras-elo', ouvir);
+      desenhaElo();
+    }
     q('#euEditar').onclick = () => q('#euEd').classList.toggle('hide');
     q('#euF').addEventListener('input', prev);
     q('#euR').addEventListener('input', prev);

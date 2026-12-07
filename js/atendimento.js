@@ -364,7 +364,7 @@ const Atendimento = (() => {
       '<div class="row hide" id="idEd" style="margin-top:8px;flex-wrap:wrap">' +
       '<input id="anome" value="' + e(a.nome) + '" style="flex:2 1 220px;margin:0" aria-label="Nome">' +
       '<input id="acpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" value="' + e(a.cpf || '') + '" style="flex:1 1 150px;margin:0" aria-label="CPF">' +
-      '<button type="button" class="ok sm" style="flex:0 0 auto" id="idSalvar" title="Salvar nome e CPF">💾 Salvar</button></div>' +
+      '<button type="button" class="ok sm" style="flex:0 0 auto" id="idSalvar" title="Salvar nome e CPF"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar</button></div>' +
       // Observação da triagem (só leitura): o que a recepção escreveu. No puxar, o banco guarda ela em "descricao";
       // ao finalizar, ela entra no começo da coluna L sozinha (uma vez só), então não precisa copiar para cá.
       (a.descricao ? '<div class="sub" style="margin-top:8px;white-space:pre-wrap"><b>Observação da triagem:</b> ' + e(a.descricao) + '</div>' : '') +
@@ -516,7 +516,7 @@ const Atendimento = (() => {
           if (T(r.p.cpf)) ex.cpf = T(r.p.cpf);
           const bz = T(r.p.bairro).toUpperCase();
           if (bz) {
-            const lb = (UNI_LISTAS.BAIRROS || []).find(x => norm(x) === norm(bz));
+            const lb = (listasUni(ex.aba, i).BAIRROS || []).find(x => norm(x) === norm(bz));
             ex.bairro = lb || bz;
           }
           // a Observação vai para o fim da motivação ("dd/mm/aaaa texto", se já havia texto)
@@ -590,6 +590,28 @@ const Atendimento = (() => {
   // As listas da Unipessoal vêm da configuração (parte futura). Enquanto não chegam, ficam
   // vazias: a pessoa digita o valor, que entra no topo da lista (não invento valores).
   const UNI_LISTAS = { BAIRROS: [], SETOR: [], SITUACAO: [], ATUALIZACAO: [], MOTIVO: [], STATUS: ['REABERTO'] };
+  // 07/12 (Irving: Bairro, Setor, Situação, Atualização e Motivo da Entrevista domiciliar eram
+  // caixa de texto): as listas agora vêm do banco (uni_listas, as mesmas da tela da Unipessoal,
+  // tiradas das listas suspensas da planilha), uma vez por aba. Enquanto não chegam (ou se o
+  // banco falhar), o campo continua caixa de texto, como antes.
+  const uniListasAba = {};   // 'UNI' | 'AVER' → { BAIRROS, SETOR, … } ou 'carregando'
+  function listasUni(aba, i) {
+    const k = aba === 'AVER' ? 'AVER' : 'UNI';
+    const L = uniListasAba[k];
+    if (L && L !== 'carregando') return L;
+    if (!L) {
+      uniListasAba[k] = 'carregando';
+      BD.rpc('uni_listas', { p_aba: k }).then(r => {
+        r = r || {};
+        const a = x => Array.isArray(x) ? x : [];
+        uniListasAba[k] = { BAIRROS: a(r.bairro), SETOR: a(r.setor), SITUACAO: a(r.situacao), ATUALIZACAO: a(r.atualizacao),
+          MOTIVO: a(r.motivo), STATUS: a(r.status).length ? a(r.status) : UNI_LISTAS.STATUS, TIPO_AVER: a(r.tipo_aver) };
+        // redesenha os quadros de Unipessoal abertos (o que já foi digitado fica, está no estado)
+        Object.keys(estado.ex || {}).forEach(j => { const m = estado.dem && estado.dem[j] ? demandaPorId(estado.dem[j]) : null; if (m && m.destino === 'UNI' && $('slot' + j)) slotRe(Number(j)); });
+      }).catch(() => { delete uniListasAba[k]; });
+    }
+    return UNI_LISTAS;
+  }
   const UNI_PAR = []; // parentescos (datalist dos membros) — parte futura
 
   // Select com "—" no topo; um valor digitado que não está na lista entra no topo dela.
@@ -606,6 +628,7 @@ const Atendimento = (() => {
   function exUniHtml(i, m) {
     const ex = estado.ex[i] || (estado.ex[i] = {});
     const av = ex.aba === 'AVER', nAba = av ? 'AVERIGUAÇÃO' : 'UNIPESSOAL';
+    const LS = listasUni(ex.aba, i);
     // Grade igual à da Unipessoal de hoje (.uniG): células .uc com rótulo pequeno em cima;
     // "w" = quantas colunas (de 3) a célula ocupa.
     const cel = (w, l, campo) => '<div class="uc' + (w > 1 ? ' s' + w : '') + '"><label>' + l + '</label>' + campo + '</div>';
@@ -622,7 +645,8 @@ const Atendimento = (() => {
     }
 
     // só na Averiguação: a coluna AB e a tabela de membros 2 a 6.
-    const abSel = av ? t('tipoAver', 'Averiguação / Revisão (coluna AB)', '', 3) : '';
+    // 07/12: a coluna AB também vira lista (a lista suspensa da planilha; reserva: AVERIGUAÇÃO/REVISÃO CADASTRAL).
+    const abSel = av ? sl('tipoAver', 'Averiguação / Revisão (coluna AB)', LS.TIPO_AVER || [], 3) : '';
     // A lista de membros só nasce na Averiguação (na Unipessoal não há membros adicionais).
     const mb = av ? (ex.membros = ex.membros || [{}, {}, {}, {}, {}]) : [];
     const mbH = av ? '<h3 style="margin:10px 0 4px">Outros moradores (membros 2 a 6)</h3><div style="overflow:auto"><table class="ctab"><tr><th>Nº</th><th>Nome</th><th style="width:110px">Nascimento</th><th style="width:130px">CPF</th><th style="width:120px">Parentesco</th></tr>' +
@@ -644,15 +668,15 @@ const Atendimento = (() => {
       // [status novo, só se já consta] · Nome (2) | CPF · Mãe (2) | Nascimento · Rua (2) | Número ·
       // Complemento | Bairro | Telefone · Setor | Situação | Atualização · Motivo | Motivação (2) · [AB, na Averiguação]
       '<div class="uniG">' +
-      (ex.jaConsta ? sl('statusExistente', 'Novo status da linha', UNI_LISTAS.STATUS, 3) : '') +
+      (ex.jaConsta ? sl('statusExistente', 'Novo status da linha', LS.STATUS, 3) : '') +
       t('nome', 'Nome *', '', 2) + t('cpf', 'CPF *', 'inputmode="numeric" maxlength="14"') +
       t('mae', 'Mãe', '', 2) + t('nasc', 'Nascimento', 'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"') +
       t('rua', 'Rua / logradouro', '', 2) + t('num', 'Número', 'maxlength="12"') +
-      t('comp', 'Complemento') + sl('bairro', 'Bairro', UNI_LISTAS.BAIRROS) +
+      t('comp', 'Complemento') + sl('bairro', 'Bairro', LS.BAIRROS) +
       t('tel', 'Telefone', 'inputmode="tel" maxlength="15" placeholder="(00) 00000-0000"') +
-      sl('setor', 'Setor', UNI_LISTAS.SETOR) + sl('situacao', 'Situação', UNI_LISTAS.SITUACAO) +
-      sl('atualizacao', 'Atualização', UNI_LISTAS.ATUALIZACAO) +
-      sl('motivo', 'Motivo', UNI_LISTAS.MOTIVO) +
+      sl('setor', 'Setor', LS.SETOR) + sl('situacao', 'Situação', LS.SITUACAO) +
+      sl('atualizacao', 'Atualização', LS.ATUALIZACAO) +
+      sl('motivo', 'Motivo', LS.MOTIVO) +
       cel(2, 'Motivação', '<textarea data-i="' + i + '" data-k="motivacao" rows="2">' + e(ex.motivacao || '') + '</textarea>') +
       abSel +
       '</div>' + mbH + '</div>';

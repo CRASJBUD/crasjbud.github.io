@@ -70,6 +70,7 @@ const Topo = (() => {
     const v = !eloLigado();
     prefGrava({ elo: v });
     somBtn();
+    document.dispatchEvent(new CustomEvent('cras-elo'));   // a Minha área redesenha o botão dela
     App.aviso(v ? 'Consulta e descrição do atendimento: ligadas (o que escreve numa vai para a outra).'
       : 'Consulta e descrição do atendimento: separadas (cada uma no seu lugar).', 'ok');
   }
@@ -135,14 +136,17 @@ const Topo = (() => {
       $('bConta').addEventListener('click', contaAbre);
       $('bMenuEu').addEventListener('click', () => { menuFecha(); App.ir('minha'); });   // Minha área (parte 6b)
       // Comunicados e orientações (parte 8b): a página de consulta (e o Adm publica/gerencia).
-      $('bMenuCom').addEventListener('click', () => { menuFecha(); App.ir('com'); });
-      $('bMenuSenha').addEventListener('click', () => { menuFecha(); Conta.trocarSenha(); });
+      // 07/12: Comunicados, Trocar senha, Consulta ↔ descrição e Sugestões foram para a Minha área
+      // (minha-area.js); "Falta lançar" foi para Configurações. Os ifs abaixo deixam o topo funcionar
+      // mesmo sem esses botões no menu.
+      if ($('bMenuCom')) $('bMenuCom').addEventListener('click', () => { menuFecha(); App.ir('com'); });
+      if ($('bMenuSenha')) $('bMenuSenha').addEventListener('click', () => { menuFecha(); Conta.trocarSenha(); });
       $('bMenuCfg').addEventListener('click', () => { menuFecha(); App.ir('usuarios'); }); // abre na 1ª parte (Usuários), como hoje
       $('bMenuSobre').addEventListener('click', () => { menuFecha(); App.ir('sobre'); });   // Sobre o sistema (sobre.js)
       if ($('bMenuPend')) $('bMenuPend').addEventListener('click', () => { menuFecha(); App.ir('pendencias'); });   // Falta lançar na planilha (pendencias.js, 07/12)
       // Aviso sonoro e "Consulta ↔ descrição": o menu fica aberto (dá para ver o texto mudar).
       $('bSom').addEventListener('click', ev => { ev.stopPropagation(); toggleSom(); });
-      $('bElo').addEventListener('click', ev => { ev.stopPropagation(); toggleElo(); });
+      if ($('bElo')) $('bElo').addEventListener('click', ev => { ev.stopPropagation(); toggleElo(); });
       // Comunicados (triângulo), anotações (📝) e sugestões (💡), parte 8b.
       $('bAv').addEventListener('click', ev => {
         ev.stopPropagation();
@@ -154,7 +158,7 @@ const Topo = (() => {
         menuFecha();
         if (typeof Anotacoes !== 'undefined') Anotacoes.abre();
       });
-      $('bSug').addEventListener('click', () => { menuFecha(); App.ir('sug'); });
+      if ($('bSug')) $('bSug').addEventListener('click', () => { menuFecha(); App.ir('sug'); });
       // Documentos da pessoa e Links úteis (parte 8d). Sem CPF, a janela dos documentos pede.
       $('bDocs').addEventListener('click', () => { menuFecha(); if (typeof Documentos !== 'undefined') Documentos.abre('', ''); });
       $('bLinks').addEventListener('click', () => { menuFecha(); if (typeof Links !== 'undefined') Links.abre(); });
@@ -197,5 +201,5 @@ const Topo = (() => {
     if (topo) { topo.classList.remove('cm-intro'); void topo.offsetWidth; topo.classList.add('cm-intro'); }
   }
 
-  return { iniciar, medeTopo, desenhaConta, menuFecha, eloLigado, somLigado, deveTocar };
+  return { iniciar, medeTopo, desenhaConta, menuFecha, eloLigado, toggleElo, somLigado, deveTocar };
 })();

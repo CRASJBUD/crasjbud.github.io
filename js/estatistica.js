@@ -355,7 +355,8 @@ const Estat = (() => {
     }
   }
 
-  App.registrar({ id: 'estatistica', titulo: 'Estatística', pode: () => true, abrir: abrir });
+  // 07/12 (Irving): a estatística foi para a Minha área (faixa "Minha estatística"); saiu da barra de abas.
+  App.registrar({ id: 'estatistica', titulo: 'Estatística', pode: () => true, abrir: abrir, menu: false });
 
   // As puras saem para os testes no Node.
   return { formula, textoCel, isoDia, diaAberto, diasVisiveis, mudadas, soNumero, ddmm, linkAba, abrir };

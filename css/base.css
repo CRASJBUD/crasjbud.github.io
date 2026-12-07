@@ -93,9 +93,12 @@ main{max-width:1150px;margin:0 auto;padding:16px;min-width:0;transition:margin-l
 @media(min-width:981px){body.filaFixa main{--ml:max(calc((100vw - 1150px) / 2),340px);margin-left:var(--ml);margin-right:0;max-width:min(1150px,calc(100vw - var(--ml) - 12px))}}
 
 /* ===== Barra de abas (igual à de hoje) ===== */
-.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;background:#e9eaee;padding:4px;border-radius:14px;position:sticky;top:calc(var(--hh,60px) + 4px);z-index:4}
-.nav button{flex:1 1 auto;min-width:0;padding-left:10px;padding-right:10px;white-space:nowrap;background:transparent;color:#55585f;min-height:40px}
-.nav button:hover{background:#dfe1e7}.nav button.on{background:#fff;color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;background:var(--nav);padding:4px;border-radius:14px;position:sticky;top:calc(var(--hh,60px) + 4px);z-index:4}
+.nav button{flex:1 1 auto;min-width:0;padding-left:10px;padding-right:10px;white-space:nowrap;background:transparent;color:var(--tx);opacity:.8;min-height:40px}
+/* 07/12: a barra de abas usa as cores do tema (antes: cinza e branco fixos). */
+.nav button:hover{background:var(--bd)}.nav button.on{background:var(--card);color:var(--tx);opacity:1;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+/* A faixa da Minha área e de Configurações (app.js, faixa): os nomes podem quebrar em 2 linhas. */
+.faixaG{max-width:820px}.faixaG button{white-space:normal;line-height:1.15;padding:4px 8px}
 html.t-sepia .nav,html.t-rose .nav,html.t-descanso .nav{background:var(--nav)}
 /* faixa amarela "você tem um atendimento aberto" (igual à de hoje): fica presa logo abaixo das abas */
 #meuAb{background:#fff4c9;border:1px solid #ecd27a;border-radius:14px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;position:sticky;top:calc(var(--hh,60px) + var(--nh,0px) + 8px);z-index:4;box-shadow:0 4px 12px rgba(0,0,0,.08)}

@@ -68,7 +68,6 @@ html.t-noite{--bg:#181825;--card:#1e1e2e;--tx:#cdd6f4;--mut:#9399b2;--pri:#8a6fe
 
 /* barras e abas */
 :is(html.dark,html.t-noite) :is(.nav,.lado){background:var(--nav)}
-:is(html.dark,html.t-noite) :is(.nav,.lado) button{color:var(--mut)}
 :is(html.dark,html.t-noite) .nav button:hover{background:var(--bd)}
 :is(html.dark,html.t-noite) :is(.nav,.lado) button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.4)}
 

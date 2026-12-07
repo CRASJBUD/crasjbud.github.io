@@ -34,9 +34,11 @@ aside#filaPainel.w-am{border-color:#ecd27a}aside#filaPainel.w-vm{border-color:#e
 #filaTira .ft-sep{border-top:1px solid var(--bd);margin:2px 4px;flex:none}
 
 /* gaveta aberta: seletor Fila | Histórico e a lista do Histórico */
-.lado{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e9eaee;padding:4px;border-radius:12px;margin-bottom:10px;flex:none}
-.lado button{min-height:36px;background:transparent;color:#55585f;font-size:15px}
-.lado button.on{background:#fff;color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* 07/12 (Irving: "Ajustes e Configurações não seguem a cor do tema"): as cores eram fixas
+   (cinza e branco); agora vêm do tema (barra = --nav, escolhido = --card). */
+.lado{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--nav);padding:4px;border-radius:12px;margin-bottom:10px;flex:none}
+.lado button{min-height:36px;background:transparent;color:var(--tx);opacity:.8;font-size:15px}
+.lado button.on{background:var(--card);color:var(--tx);opacity:1;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #ladoHist{flex:1;min-height:0;overflow:auto}
 .htabs{display:grid;grid-template-columns:1fr;gap:6px}.htabs .tile{padding:10px 12px}.htabs .tile span{display:block;color:var(--mut);font-size:12.5px}
 .hti{display:flex;align-items:center;gap:12px}.hti b{font-size:16px!important}

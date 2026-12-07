@@ -130,7 +130,7 @@ const FormRapido = (() => {
     const j = App.janela('', true);
     j.el.innerHTML = '<div class="row verTopo"><h2 style="margin:0;flex:1">✔ ' + e(titulo || 'Formulário') + ' pronto <small class="sub">· modo rápido</small></h2>' +
       '<button type="button" class="ok" id="rImp" disabled>🖨 Imprimir</button>' +
-      '<button type="button" class="sec" id="rSalvar" disabled title="Guarda o formulário como PDF no computador">💾 Salvar PDF</button>' +
+      '<button type="button" class="sec" id="rSalvar" disabled title="Guarda o formulário como PDF no computador"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar PDF</button>' +
       (normal ? '<button type="button" class="sec" id="rNormal" title="Gera de novo pelo Google (modo normal)">Gerar no modo normal</button>' : '') +
       '<button type="button" class="sec" id="rFechar">Fechar e seguir</button></div>' +
       '<p class="sub" id="rAviso" style="margin:6px 0 0">Montando as folhas…</p>' +

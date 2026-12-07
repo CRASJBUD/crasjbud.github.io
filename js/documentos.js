@@ -291,7 +291,7 @@ const Documentos = (() => {
       '</div>' +
       (tot ? '<p class="sub docTot' + (tot > MAX ? ' docV' : '') + '">Tamanho: <b>' + tamanho(tot) + '</b> de 2 MB' +
         (tot > MAX && !D.pdf ? ' — ao salvar, as fotos são comprimidas até caber.' : '') + '</p>' : '') +
-      '<div class="row fim"><button type="button" class="ok" data-salva' + (D.fotos.length || D.pdf ? '' : ' disabled') + '>💾 Salvar documento</button></div>';
+      '<div class="row fim"><button type="button" class="ok" data-salva' + (D.fotos.length || D.pdf ? '' : ' disabled') + '><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar documento</button></div>';
     desenhaLista();
   }
 

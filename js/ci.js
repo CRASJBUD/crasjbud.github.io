@@ -52,7 +52,7 @@ const Ci = (() => {
     return '<div><label for="' + id + 'Tx">' + e(rotulo) + '</label>' +
       '<div style="position:relative;display:flex;gap:4px;align-items:center">' +
         '<input id="' + id + 'Tx" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">' +
-        '<button type="button" class="sec sm" data-cal="' + id + '" title="Abrir o calendário" aria-label="Abrir o calendário">📅</button>' +
+        '<button type="button" class="sec sm" data-cal="' + id + '" title="Abrir o calendário" aria-label="Abrir o calendário"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>' +
         '<input id="' + id + '" type="date" tabindex="-1" aria-hidden="true" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0;margin:0">' +
       '</div></div>';
   }
@@ -296,7 +296,7 @@ const Ci = (() => {
     q('#ciCard').classList.remove('hide');
     q('#ciRes').innerHTML = '';
     q('#ciManBt').innerHTML = C.manual || C.edit
-      ? '<button type="button" class="sec sm" data-nb>＋ Bloco</button>' + (C.manual ? '<button type="button" class="sec sm" data-st>💾 Salvar como tipo de CI</button>' : '')
+      ? '<button type="button" class="sec sm" data-nb>＋ Bloco</button>' + (C.manual ? '<button type="button" class="sec sm" data-st><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar como tipo de CI</button>' : '')
       : '';
     q('#ciBlocos').innerHTML = C.blocos.map((bl, bi) => {
       bl.nomes.forEach(n => { if (n.on === undefined) n.on = true; });
@@ -499,7 +499,7 @@ const Ci = (() => {
       // Editor dos modelos (sql/21): grava no banco e o ajudante copia para a aba CI_MODELOS.
       '<details class="ciModEd" style="margin-top:10px"><summary class="sub">Modelo</summary>' +
         '<p class="sub" style="margin:4px 0">Salva no modelo o Para, A/C, Assunto, a saudação, o texto, as colunas da tabela e a lista (as linhas da tabela e os nomes não entram). Deixe [colchetes] no que muda a cada CI.</p>' +
-        '<div class="acs">' + (L.modelo ? '<button type="button" class="sec sm" data-lvmsal>💾 Salvar no modelo "' + e(L.nomeModelo) + '"</button>' : '') +
+        '<div class="acs">' + (L.modelo ? '<button type="button" class="sec sm" data-lvmsal><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar no modelo "' + e(L.nomeModelo) + '"</button>' : '') +
           '<button type="button" class="sec sm" data-lvmnovo>＋ Salvar como novo modelo</button>' +
           (L.modelo && C.adm ? '<button type="button" class="dang sm" data-lvmexc>🗑 Excluir este modelo</button>' : '') + '</div></details>';
 

@@ -72,13 +72,15 @@ const Pendencias = (() => {
 
   function abrir(alvo) {
     el = alvo;
-    el.innerHTML = '<div class="card"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">' +
+    // 07/12 (Irving): esta tela fica em Configurações (a faixa no alto troca entre as três).
+    el.innerHTML = App.cfgFaixa('pendencias') + '<div class="card"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">' +
       '<h2 style="margin:0;flex:1">Falta lançar na planilha</h2>' +
       '<button type="button" class="sec sm" id="pdAtual">⟳ Atualizar</button></div>' +
       '<p class="sub" style="margin:6px 0 0">O que já está salvo no sistema e o ajudante ainda vai escrever nas planilhas da equipe. ' +
       'Normalmente leva até 1 minuto. Esta tela só olha o banco: abrir ou atualizar não gasta nada do Google.</p>' +
       '<div id="pdHor" style="margin-top:10px"></div>' +
       '<div id="pdLista" style="margin-top:10px"><p class="sub">Carregando…</p></div></div>';
+    App.cfgLiga(el);
     el.querySelector('#pdAtual').onclick = carregar;
     carregar();
   }
@@ -140,7 +142,8 @@ const Pendencias = (() => {
   }
 
   // Fora da barra de abas: abre pelo menu da conta (topo.js, #bMenuPend).
-  App.registrar({ id: 'pendencias', titulo: 'Falta lançar na planilha', pode: () => true, abrir: abrir, menu: false });
+  // 07/12: só o Adm (fica em Configurações). O banco continua deixando qualquer logado consultar.
+  App.registrar({ id: 'pendencias', titulo: 'Falta lançar na planilha', pode: u => !!(u && u.adm), abrir: abrir, menu: false });
 
   return { abrir, carregar, noHorario, minutosDesde, fmtEspera };
 })();
