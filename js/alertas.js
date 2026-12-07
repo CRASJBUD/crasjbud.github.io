@@ -4,7 +4,8 @@
    alResumo/histBloco/desHist e cardFila).
    Quem lê as planilhas da equipe é o ajudante; a tela só chama as funções do banco
    `alertas_cpf`, `alertas_fila` e `historico_cpf` (sql/14-alertas-historico.sql), que
-   exigem sessão e devolvem só o CPF pedido (ou os itens da fila do dia).
+   exigem sessão e devolvem só o CPF pedido (ou os itens da fila do dia). Para o psicossocial,
+   o histórico também mostra os pareceres do DSF (`parecer_listar`, sql/11).
    Os alertas NUNCA bloqueiam nada: se a consulta falhar, o erro aparece DENTRO do bloco
    e o atendimento segue.
    ===================================================================================== */
@@ -268,7 +269,13 @@ const Alertas = (() => {
     const my = (histSeq[c] = (histSeq[c] || 0) + 1);
     histAtual.buscando = true;
     if (histAtual.cpf === c) desenhaHist();
-    const p = BD.rpc('historico_cpf', { p_cpf: c }).then(d => {
+    // Psicossocial: junto com o histórico, os pareceres anteriores do DSF (Irving, 07/12/2026).
+    // É dado sensível: o banco (parecer_listar) só devolve para técnico; se recusar ou falhar,
+    // o histórico aparece sem eles, sem erro.
+    const u = (App.ctx() || {}).usuario || {};
+    const par = u.tec ? BD.rpc('parecer_listar', { p_cpf: c }).catch(() => null) : Promise.resolve(null);
+    const p = Promise.all([BD.rpc('historico_cpf', { p_cpf: c }), par]).then(([d, pr]) => {
+      if (d && Array.isArray(pr)) d = Object.assign({}, d, { pareceres: pr });
       if (histSeq[c] !== my) return d;
       hist[c] = d;
       if (histAtual.cpf === c) { histAtual.d = d; histAtual.buscando = false; histAtual.erro = ''; desenhaHist(); }
@@ -316,6 +323,7 @@ const Alertas = (() => {
         e(u.data) + ' (' + (u.tipo === 'PSICO' ? 'Psico' : 'Adm') + ')');
     } else p.push('nada neste sistema');
     if (a.length) p.push(a.length + ' no histórico antigo');
+    if ((d.pareceres || []).length) p.push(d.pareceres.length + ' parecer' + (d.pareceres.length > 1 ? 'es' : '') + ' do DSF');
     return p.join(' · ');
   }
 
@@ -337,10 +345,18 @@ const Alertas = (() => {
       '<div class="cd" style="padding:8px 10px;background:#fafafa"><b>' + e(x.data) + '</b> ' +
       '<small>' + e(x.status) + '</small><div class="cinzaL">' +
       e((x.itens || []).join(' · ')) + '</div>' + obs(x.obs) + '</div>').join('');
+    // pareceres do DSF: só vêm para o psicossocial (d.pareceres existe só nesse caso)
+    const par = Array.isArray(d.pareceres) ? (d.pareceres.length ? '<div class="sub" style="margin:8px 0 4px">Pareceres do DSF (só o psicossocial vê)</div>' +
+      d.pareceres.map(x =>
+        '<div class="cd" style="padding:8px 10px"><b>' + e(x.data) + '</b> ' +
+        '<span class="tg psi">' + e(x.tipo || 'DSF') + '</span>' + (x.decisao ? ' <b>' + e(x.decisao) + '</b>' : '') +
+        (/^https:\/\//i.test(x.url || '') ? ' · <a href="' + e(x.url) + '" target="_blank" rel="noopener">PDF</a>' : '') +
+        obs(x.texto) + (x.ass ? '<small>' + e(x.ass) + '</small>' : '') + '</div>').join('')
+      : '<div class="sub" style="margin-top:6px">Nenhum parecer do DSF.</div>') : '';
     return (reg ? '<div class="sub" style="margin:4px 0">Neste sistema</div>' + reg
       : '<div class="sub">Nada no registro deste sistema.</div>') +
       (ant ? '<div class="sub" style="margin:8px 0 4px">Histórico antigo</div>' + ant
-        : '<div class="sub" style="margin-top:6px">Nada no histórico antigo.</div>');
+        : '<div class="sub" style="margin-top:6px">Nada no histórico antigo.</div>') + par;
   }
 
   /** Depois de finalizar um atendimento: o histórico daquela pessoa mudou. */
