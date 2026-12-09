@@ -1,0 +1,70 @@
+/* =====================================================================================
+   atendimento.css — a ficha de atendimento e os slots de demanda.
+   Aparência igual à de hoje (aparencia/estilo-atual.css): mesmas classes, mesmas cores.
+   Só as classes que esta tela usa; o resto (fila, triagem) fica nos outros CSS.
+   ===================================================================================== */
+
+/* texto miúdo / secundário */
+.sub{color:var(--mut);font-size:14px}
+
+/* linha de ações (Finalizar, Encaminhar, Desistir, Orientação) */
+.acs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.acs button{flex:1;min-width:150px}
+
+/* botão fantasma (sem fundo), usado no "editar nome/CPF" */
+button.ghost{background:none;color:var(--pri2);min-height:36px;padding:4px 10px;font-weight:600}
+button.ghost:hover{background:var(--soft)}
+
+/* botões coloridos (Desistir e Orientação) */
+.vermelho{background:#d32f2f}.amarelo{background:#f6c90e}
+button.vermelho{background:#c62828}button.amarelo{background:#f2c200;color:#3d3000}
+button.vermelho:hover{background:#a51f1f}button.amarelo:hover{background:#e0b300}
+
+/* um select dentro de uma linha cresce (Encaminhar para, demanda) */
+.row select{flex:1}
+
+/* tela compacta: nome e CPF numa linha (✏️ abre a edição) */
+.atN{font-size:19px}.idL{align-items:flex-start}.linhaD{border-top:1px solid var(--bd);margin-top:8px;padding-top:8px}
+
+/* bloco recolhível (Descrição usa a mesma cara dos alertas de hoje) */
+.alD>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0}
+.alD>summary::-webkit-details-marker{display:none}
+.alD>summary::before{content:'▸';color:var(--pri2);font-size:14px}.alD[open]>summary::before{content:'▾'}
+.alD[open]>summary{margin-bottom:8px}.alD textarea{margin:0}
+
+/* ===== slots de demanda ===== */
+.slot{border:1px solid var(--bd);border-radius:16px;padding:10px 12px;margin-bottom:10px}
+.slot.hide{display:none}
+.slot .ex{background:var(--soft);border-radius:12px;padding:10px;margin-top:6px}
+.demL{gap:8px}.demL select{margin:3px 0}.demL .dn{min-width:28px;color:var(--pri2);font-size:15px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}@media(max-width:760px){.g3{grid-template-columns:1fr}}
+/* "decisão" da cesta/fralda e "aba" da Unipessoal */
+.ex .row{gap:8px;flex-wrap:wrap}.ex .row b{flex:1}
+
+/* barra de finalização presa no rodapé da tela */
+.finBar{position:sticky;bottom:0;z-index:3;margin-bottom:0;padding-top:10px;padding-bottom:10px;box-shadow:0 -6px 18px rgba(20,30,60,.12)}
+.finBar .acs{margin-top:8px}
+.encL{gap:10px;flex-wrap:wrap}.encL label{margin:0;white-space:nowrap}.encL select{margin:0;flex:1 1 220px}
+
+/* aviso "feito" (certidão selecionada para entrega) */
+.feito{display:inline-block;margin-top:6px;font-size:13.5px;font-weight:600;color:#1f7a55}
+
+/* caixa de aviso dentro do pedido (ex.: "Este CPF já consta na UNIPESSOAL") */
+.pr{border:1px solid var(--bd);border-radius:12px;padding:9px 12px;margin:6px 0;background:#fafafb}
+.pr.f{border-color:#a9dcc0;background:#eaf7f0}
+
+/* grade do pedido de visita: a mesma da Unipessoal de hoje (estilo-atual.css, .uniG/.uc).
+   3 colunas com linhas finas entre as células; rótulo pequeno em maiúsculas em cima do campo. */
+.uniG{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--bd);border-left:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-top:8px;background:var(--card)}
+.uniG .uc{padding:6px 10px;border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);min-width:0}.uc.s2{grid-column:span 2}.uc.s3{grid-column:span 3}
+.uc label{display:block;margin:0 0 3px;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--mut)}
+.uc input,.uc select,.uc textarea{margin:0}.uc textarea{resize:vertical;font:inherit}
+@media(max-width:600px){.uniG{grid-template-columns:1fr 1fr}.uc.s3{grid-column:span 2}}
+
+/* tabela de membros da Averiguação (membros 2 a 6) */
+.ctab{width:100%;border-collapse:collapse;font-size:14px}
+.ctab td,.ctab th{padding:2px 3px;text-align:left;vertical-align:top}
+.ctab input,.ctab select{margin:2px 0;padding:7px 8px;font-size:14px}
+
+/* rodinha de "buscando…" */
+.spin{display:inline-block;width:13px;height:13px;margin-right:7px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .7s linear infinite;opacity:.8}
+@keyframes gira{to{transform:rotate(360deg)}}

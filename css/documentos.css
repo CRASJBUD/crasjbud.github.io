@@ -1,0 +1,36 @@
+/* =====================================================================================
+   documentos.css — 📎 Documentos da pessoa e 🔗 Links úteis (parte 8d).
+   As classes são as do sistema antigo (docL, docI, docBt, docTh, docEdW, lkg, lkl, lk),
+   com as cores trocadas pelas variáveis do tema (ficam certas no escuro e nos outros temas).
+   ===================================================================================== */
+
+/* ---------- Documentos ---------- */
+.docJ h3{margin:16px 0 8px}
+.docCpf{font-size:20px;letter-spacing:.04em}
+.docL{display:flex;flex-direction:column;gap:6px}
+.docI{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
+.docI small{display:block}
+.tg.docV,.docTot.docV b{background:#fde8e7;color:#a6342d}
+.docBts{margin-top:10px;flex-wrap:wrap;gap:8px}
+.docBt{display:inline-flex;align-items:center;gap:6px;font-weight:600;min-height:42px;padding:6px 14px;border-radius:12px;background:var(--soft);color:var(--pri2);cursor:pointer;font-size:15px}
+.docBt:hover{filter:brightness(.96)}
+.docBt.off{opacity:.45;pointer-events:none}
+.docTh{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.docTh>div{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px}
+.docTh img{width:130px;height:130px;object-fit:cover;border-radius:10px;border:1px solid var(--bd)}
+.docTh>div>button{position:absolute;top:2px;right:2px;min-height:28px;padding:0 8px;background:rgba(255,255,255,.9)}
+.docPdf{padding:10px 12px;border:1px dashed var(--bd);border-radius:12px}
+.docTot{margin:8px 0 0}
+.docTot.docV b{padding:0 6px;border-radius:6px}
+.docEdW{background:#222;border-radius:12px;padding:6px;text-align:center}
+.docEdW canvas{max-width:100%;max-height:62vh;touch-action:none;cursor:crosshair;display:inline-block}
+@media (max-width:600px){.docBt{flex:1 1 auto}}
+
+/* ---------- Links úteis ---------- */
+.lkc{max-height:60vh;overflow:auto;margin-top:8px}
+.lkg{margin:14px 0 6px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+.lkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.lk{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--soft);color:var(--tx);text-decoration:none;font-size:13px;font-weight:600;border:1px solid transparent}
+.lk:hover{border-color:var(--pri)}
+.lk small{font-weight:400;color:var(--mut);font-size:11px}
+.lk.off{opacity:.5;pointer-events:none}
