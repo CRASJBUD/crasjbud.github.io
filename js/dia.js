@@ -569,7 +569,8 @@ const Dia = (() => {
     if (timer) { clearInterval(timer); timer = null; }
     if (!r || !r.finalizado || r.limpo_em) return;
     timer = setInterval(() => {
-      if (App.atual() !== 'dia') { clearInterval(timer); timer = null; return; }
+      // 09/12: a tela Dia também aparece dentro do app Fim do dia (tela 'fimdia').
+      if (App.atual() !== 'dia' && App.atual() !== 'fimdia') { clearInterval(timer); timer = null; return; }
       if (r && r.finalizado && !r.limpo_em) carregar(false);
       else { clearInterval(timer); timer = null; }
     }, 20000);

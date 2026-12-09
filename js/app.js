@@ -15,10 +15,15 @@ const App = (() => {
   // Lembrete: esconder a aba é só conforto; quem protege de verdade são as regras do banco.
   function registrar(v) { vistas.push(v); }
 
+  // 09/12 (app "Fim do dia"): a primeira tela depois do login. Normalmente é o Início; aberto
+  // pelo app instalado (ou no modo Fim do dia), o fim-do-dia.js troca para a tela dele.
+  let inicio = 'atendimento';
+  function definirInicio(id) { inicio = id || 'atendimento'; }
+
   function abrir(c) {
     ctx = c;
     desenhaNav();
-    ir(atual && vistas.some(v => v.id === atual && v.pode(ctx.usuario)) ? atual : 'atendimento');
+    ir(atual && vistas.some(v => v.id === atual && v.pode(ctx.usuario)) ? atual : inicio);
   }
 
   function desenhaNav() {
@@ -63,6 +68,8 @@ const App = (() => {
     if (typeof Fila !== 'undefined' && Fila.desenhaFaixa) Fila.desenhaFaixa();
     // Foi para outra aba (Usuários, Configurações…): já não está triando ninguém.
     if (id !== 'atendimento' && typeof Fila !== 'undefined' && Fila.emTriagem) Fila.emTriagem(null);
+    // O botão do topo do modo Fim do dia muda o texto conforme a tela aberta (fim-do-dia.js).
+    if (typeof FimDia !== 'undefined' && FimDia.aoIr) FimDia.aoIr(id);
   }
 
   // ---------- Configurações (só Adm): Usuários e Ajustes juntos, como hoje ----------
@@ -258,7 +265,7 @@ const App = (() => {
   window.addEventListener('error', ev => logErro((ev.filename || '').split('/').pop() + ':' + (ev.lineno || ''), ev.message || ev.error));
   window.addEventListener('unhandledrejection', ev => logErro('promessa', (ev.reason && (ev.reason.stack || ev.reason.message)) || ev.reason));
 
-  return { registrar, abrir, ir, esc, aviso, ocupado, tarefa, bloquear, janela, confirmar, formHtml, lerForm, logErro, cfgFaixa, cfgLiga, ctx: () => ctx, atual: () => atual };
+  return { registrar, definirInicio, abrir, ir, esc, aviso, ocupado, tarefa, bloquear, janela, confirmar, formHtml, lerForm, logErro, cfgFaixa, cfgLiga, ctx: () => ctx, atual: () => atual };
 })();
 
 /* A tela "Início" e a "Atendimento" são uma só: sem atendimento aberto mostra o Início

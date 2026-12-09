@@ -13,6 +13,9 @@
        pelo ajudante (no antigo o Apps Script era a mesma conta da tela);
      • "as pessoas do dia" vêm da lista do dia do banco (dia_lista) + a fila — é a mesma
        ideia do atendimentosDoDia do original;
+     • 09/12 (app Fim do dia): a lista de presença também abre sozinha, pelo app (sem a janela
+       da Reunião), e usa o dia INTEIRO (dia_relatorio, sql/41): continua cheia depois de
+       finalizar o dia. Sem o sql/41, volta para a dia_lista;
      • o telefone fica em branco: o sistema novo ainda não guarda o telefone de quem passou
        hoje (a equipe completa no papel, como já faz).
    A proteção de verdade é do banco (fila_reuniao_classificar e fila_reuniao_finalizar
@@ -308,6 +311,21 @@ const Reuniao = (() => {
       '</tbody></table></body></html>';
   }
 
+  /**
+   * As pessoas do dia para a lista de presença.
+   * 09/12 (app Fim do dia): usa o dia INTEIRO (dia_relatorio, sql/41), que continua cheio
+   * depois de finalizar o dia. A dia_lista, depois de finalizar, só mostra quem chegou depois
+   * do fechamento. Sem o sql/41 rodado, volta para a dia_lista (como era antes).
+   */
+  async function pessoasDoDia() {
+    try {
+      const r = await BD.rpc('dia_relatorio');
+      return { itens: (r && r.lista) || [] };
+    } catch (erro) {
+      return BD.rpc('dia_lista');
+    }
+  }
+
   async function presenca() {
     if (presJan && presJan.el && presJan.el.isConnected === false) { presJan = null; presEl = null; }
     if (presJan) return;
@@ -318,7 +336,12 @@ const Reuniao = (() => {
     let d = null, dia = null;
     try {
       d = await BD.rpc('presenca_dados');
-      dia = await BD.rpc('dia_lista');
+      dia = await pessoasDoDia();
+      // 09/12 (app Fim do dia): a lista pode ser aberta sem a janela da Reunião. Aí a fila
+      // ainda não foi lida: lê agora, para saber quem está aguardando.
+      if (!jan) {
+        try { const fr = await BD.rpc('fila_hoje'); fila = (fr && fr.itens) || []; } catch (erro) { fila = []; }
+      }
     } catch (erro) {
       presEl.innerHTML = '<h2>Lista de presença</h2><p class="sub">' + e(erro.message || String(erro)) + '</p>' +
         '<div class="acs"><button type="button" class="sec" data-fechar>Fechar</button></div>';

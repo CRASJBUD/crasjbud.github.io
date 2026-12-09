@@ -1,0 +1,43 @@
+/* =====================================================================================
+   fim-do-dia.css — o app "Fim do dia" (fim-do-dia.js), 09/12/2026.
+   Com o modo ligado (classe modo-dia no <body>) somem a fila (tira e gaveta), o botão Fila,
+   a barra de abas e a faixa amarela: fica só o que se usa no fim do expediente.
+   Usa as variáveis e os botões de base.css; só o que é próprio desta tela está aqui.
+   ===================================================================================== */
+body.modo-dia #filaPainel, body.modo-dia #bFila, body.modo-dia #nav, body.modo-dia #meuAb { display: none !important; }
+/* sem a tira da fila, o conteúdo não precisa dos 80px da esquerda */
+body.modo-dia main { padding-left: 16px !important; margin-left: auto !important; margin-right: auto !important; max-width: 1000px !important; }
+
+/* o botão do topo (Fim do dia / Sistema completo) */
+#bModo.on { background: var(--pri); color: #fff; }
+#bModo.on:hover { background: var(--pri2); }
+@media (max-width: 600px) { #bModo .bmTxt { display: none; } }
+
+/* o cartão do alto e as 4 abas */
+.fdTopo { padding-bottom: 12px; }
+.fdAbas { grid-template-columns: repeat(4, 1fr); margin: 12px 0 0; }
+.fdAbas button { white-space: normal; line-height: 1.15; padding: 6px 8px; min-height: 42px; }
+@media (max-width: 600px) { .fdAbas { grid-template-columns: 1fr 1fr; } }
+
+/* Relatório */
+.fdTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.fdTiles .tile { cursor: default; }
+.fdTiles .tile span { display: block; }
+.fdDuas { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+@media (max-width: 760px) { .fdDuas { grid-template-columns: 1fr; } }
+.fdTab { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.fdTab th, .fdTab td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bd); }
+.fdTab th { color: var(--mut); font-weight: 600; font-size: 13px; }
+.fdDem .tg { font-size: 13.5px; padding: 3px 10px; }
+#fdRel h3, .fdTopo h3 { margin: 16px 0 6px; font-size: 16px; }
+
+/* listas de pessoas (Relatório e Documentos) */
+.fdLista { display: flex; flex-direction: column; }
+.fdP { display: flex; align-items: flex-start; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--bd); }
+.fdP:last-child { border-bottom: 0; }
+.fdP .sm { flex: 0 0 auto; }
+.fdPn { flex: 0 0 34px; height: 34px; border-radius: 10px; background: var(--nav); color: var(--mut); font-weight: 700;
+  display: flex; align-items: center; justify-content: center; font-size: 14px; }
+#fdDocBusca { margin: 4px 0 8px; }
+
+@media print { body.modo-dia header { display: none; } }
