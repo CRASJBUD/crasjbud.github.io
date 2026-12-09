@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia: Colar do DATAPREV</title>
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  #app { max-width: 860px; }
+  #app p, #app li { line-height: 1.55; }
+  #app ol, #app ul { padding-left: 22px; }
+  figure { margin: 10px 0 18px; }
+  figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--bd); border-radius: 10px; }
+  figcaption { font-size: 13px; color: var(--mut); margin-top: 6px; }
+  .passo { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--pri); color: #fff; font-weight: 700; font-size: 14px; margin-right: 6px; }
+  .regra { border-left: 4px solid var(--ok); }
+  kbd { font: 600 12px/1 system-ui, sans-serif; padding: 3px 6px; border: 1px solid #c8ccd4; border-bottom-width: 2px; border-radius: 5px; background: #fff; }
+</style>
+</head>
+<body>
+<header id="topo">
+  <a class="marca" href="./" style="display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;font-weight:700">
+    <img src="img/icone.svg" alt="" width="28" height="28"><span>Gerador de formulários</span></a>
+  <span class="esp"></span>
+  <a href="./" class="sub">← Voltar ao gerador</a>
+</header>
+<main id="app">
+  <div class="card">
+    <h2>📋 Colar do DATAPREV: guia rápido</h2>
+    <p>Em vez de digitar, copie da tela do <b>DATAPREV</b> (Cadastro Único) e cole no gerador. Vários campos são preenchidos de uma vez. Dá para colar a <b>linha da pessoa</b>, o quadro <b>Dados da família</b> ou os dois, em qualquer ordem.</p>
+    <p class="sub">Nas imagens, os dados pessoais estão tarjados.</p>
+
+    <h3><span class="passo">1</span>A linha da pessoa</h3>
+    <p>Na lista de pessoas do DATAPREV, selecione a <b>linha inteira</b> com o mouse (do código familiar até a cidade) e copie com <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>
+    <figure>
+      <img src="img/guia/linha-da-pessoa.png" alt="Linha da pessoa no DATAPREV, com código familiar, NIS, CPF, nome, nascimento, mãe e cidade (dados tarjados)">
+      <figcaption>Preenche: código familiar, NIS, CPF, nome, data de nascimento e nome da mãe. No Formulário de Consulta, a cidade vira o "município do benefício".</figcaption>
+    </figure>
+
+    <h3><span class="passo">2</span>O quadro "Dados da família" (cabeçalho da família)</h3>
+    <p>Abra a família no DATAPREV, selecione o <b>quadro todo</b>, do "Código familiar" até a "Data limite", e copie com <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>
+    <figure>
+      <img src="img/guia/dados-da-familia.png" alt="Quadro Dados da família no DATAPREV, com código familiar, endereço, contato, renda per capita e datas (dados tarjados)">
+      <figcaption>Preenche: código familiar, telefone (contato), endereço separado em rua, número, complemento, bairro e CEP. No Formulário de Consulta, também a data e a renda per capita da última atualização.</figcaption>
+    </figure>
+
+    <h3><span class="passo">3</span>Colar no gerador</h3>
+    <ol>
+      <li>No formulário, clique em <b>📋 Colar do DATAPREV</b> (no alto, ao lado do título).</li>
+      <li>Se o navegador pedir, clique em <b>Permitir</b>: o texto copiado entra sozinho. Se não entrar, clique na caixa e cole com <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+      <li>O gerador avisa o que preencheu. <b>Confira antes de gerar.</b></li>
+      <li>Para colar a outra parte (a linha ou o quadro), clique de novo em <b>📋 Colar do DATAPREV</b> e repita.</li>
+    </ol>
+
+    <h3>Regras que valem a pena saber</h3>
+    <div class="pr regra"><b>Colou o quadro "Dados da família" de novo?</b> A <b>data</b> e a <b>renda per capita da última atualização</b> não mudam: elas só entram quando ainda estão vazias. Assim, o que já estava preenchido (ou foi corrigido à mão) continua igual. Endereço, telefone e código familiar são atualizados.</div>
+    <div class="pr regra"><b>Cadastro novo:</b> com a "Situação cadastral" em <b>Cadastro novo</b>, a renda do quadro já vai para o lugar certo, a <b>Renda per capita atual</b>, e não para a "da última atualização" (que nem aparece no cadastro novo). Escolha a situação <b>antes</b> de colar.</div>
+    <div class="pr regra"><b>Cadastro atualizado hoje:</b> se a data de atualização do quadro é a de hoje, a renda também vai para a <b>Renda per capita atual</b>.</div>
+    <div class="pr regra"><b>Consulta Unipessoal:</b> a renda per capita atual fica em branco, porque é escrita à mão no papel.</div>
+
+    <p class="sub" style="margin-top:16px">Nada do que é colado é salvo: fica só no formulário aberto e some ao sair dele.</p>
+    <div class="acs"><a href="./" style="text-decoration:none"><button type="button">← Voltar ao gerador</button></a></div>
+  </div>
+</main>
+</body>
+</html>

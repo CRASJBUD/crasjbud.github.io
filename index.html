@@ -1,266 +1,61 @@
 <!DOCTYPE html>
-<!-- =====================================================================================
-     index.html — a "casca" do sistema novo do CRAS Jardim Brasília.
-     Só tem o esqueleto das telas; o comportamento fica nos arquivos js/ (um por assunto).
-     Este arquivo é PÚBLICO (GitHub Pages): nada de chave secreta, ID de planilha ou dado de pessoa.
-     ===================================================================================== -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CRAS Jardim Brasília</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de formulários</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/temas.css">
-<link rel="stylesheet" href="css/fila.css">
-<link rel="stylesheet" href="css/atendimento.css">
-<link rel="stylesheet" href="css/formularios.css">
-<link rel="stylesheet" href="css/alertas.css">
-<link rel="stylesheet" href="css/dia.css">
-<link rel="stylesheet" href="css/telas5c.css">
-<link rel="stylesheet" href="css/estatistica.css">
-<link rel="stylesheet" href="css/telas7.css">
-<link rel="stylesheet" href="css/telas8.css">
-<link rel="stylesheet" href="css/unipessoal.css">
-<link rel="stylesheet" href="css/documentos.css">
-<link rel="stylesheet" href="css/telas9.css">
-<!-- 09/12: o app "Fim do dia" (fim-do-dia.js): o modo enxuto e o cartão dele -->
-<link rel="stylesheet" href="css/fim-do-dia.css">
-<!-- Aplica o tema guardado ANTES de desenhar a página (senão pisca o tema claro). A chave vira a classe do tema. -->
-<script>try { var t = localStorage.getItem('cras_tema'); var m = {escuro:'dark',noite:'t-noite',dracula:'t-dracula',latte:'t-latte',descanso:'t-descanso',sepia:'t-latte',rose:'t-latte'}; document.documentElement.className = m[t] || ''; } catch (e) {}</script>
+<!-- estilo.css: o desenho das folhas (igual ao do sistema original). app.css: a tela. -->
+<link rel="stylesheet" href="rapido/estilo.css">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="carreg" class="hide"></div>
-<!-- 07/12 (Irving: "o loading do sistema antigo não foi copiado"): igual ao antigo, enquanto
-     espera o banco aparece o símbolo do CRAS animado no canto de baixo (só o símbolo, sem
-     caixa; o leitor de tela ouve "Carregando"). app.js, ocupado(). -->
-<div id="carregP" class="hide" role="status" aria-label="Carregando"><span class="cmarca cm-load" data-marca></span></div>
-<!-- A abertura do antigo: ao reabrir a página com a sessão guardada, a tela inteira mostra o
-     símbolo e "Preparando o sistema…" até a sessão voltar (login.js, abertura()). -->
-<div id="abertura" class="sumir"><div style="text-align:center"><span class="cmarca cm-load" data-marca data-txt="1" style="--w:150px"></span><div class="abMsg">Preparando o sistema…</div></div></div>
+<header id="topo">
+  <button type="button" class="marca" id="tInicio" title="Início">
+    <img src="img/icone.svg" alt="" width="28" height="28"><span>Gerador de formulários</span>
+  </button>
+  <select id="tForm" class="hide" title="Ir para outro formulário" aria-label="Ir para outro formulário"></select>
+  <span class="esp"></span>
+  <span id="tQuem" class="sub"></span>
+  <button type="button" class="sec sm" id="tConfig" title="Dados da unidade, logo e quem assina">⚙ Configurações</button>
+  <button type="button" class="lnk sm" id="tSobre">Sobre</button>
+  <button type="button" class="lnk sm hide" id="tSair">Sair</button>
+</header>
 
-<!-- ============================== LOGIN ============================== -->
-<section id="telaLogin">
-  <div class="caixaLogin">
-    <div class="card">
-      <div class="marcaLogin"><span id="marcaLogin" class="cmarca cm-intro" data-marca data-txt="1" style="--w:150px"></span></div>
+<main id="app">
+  <section id="telaCarregando" class="tela"><p class="sub">Carregando…</p></section>
+  <section id="telaEntrar" class="tela hide"></section>
+  <section id="telaTermos" class="tela hide"></section>
+  <section id="telaEscolha" class="tela hide"></section>
+  <section id="telaForm" class="tela hide card"></section>
+  <section id="telaConfig" class="tela hide"></section>
+  <section id="telaSobre" class="tela hide"></section>
+</main>
 
-      <!-- 1) Entrar -->
-      <form id="fEntrar" autocomplete="on" novalidate>
-        <div id="mEntrar" class="msg hide" role="alert"></div>
-        <label for="usuario">Usuário</label>
-        <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false">
-        <label for="senha">Senha</label>
-        <div class="senhaLinha">
-          <input id="senha" name="senha" type="password" autocomplete="current-password">
-          <button type="button" class="ver" data-ver="senha" title="Mostrar a senha" aria-label="Mostrar a senha"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-        </div>
-        <button type="submit" class="cheio">Entrar</button>
-        <div class="rodape"><button type="button" class="lnk" id="bEsqueci">Esqueci a senha</button></div>
-      </form>
-
-      <!-- 2) Primeiro acesso / senha provisória: obriga a criar a própria senha -->
-      <form id="fTrocar" class="hide" novalidate>
-        <h2>Crie a sua senha</h2>
-        <p class="mut">Você entrou com uma senha provisória. Escolha uma senha só sua para continuar.</p>
-        <div id="mTrocar" class="msg hide" role="alert"></div>
-        <label for="nova1">Senha nova</label>
-        <div class="senhaLinha">
-          <input id="nova1" type="password" autocomplete="new-password">
-          <button type="button" class="ver" data-ver="nova1" title="Mostrar a senha" aria-label="Mostrar a senha"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-        </div>
-        <label for="nova2">Repita a senha nova</label>
-        <input id="nova2" type="password" autocomplete="new-password">
-        <button type="submit" class="cheio">Salvar a senha</button>
-        <div class="rodape"><button type="button" class="lnk" data-sair>Sair</button></div>
-      </form>
-
-      <!-- 3) Esqueci a senha: código de 6 dígitos no e-mail (quem manda é o ajudante) -->
-      <form id="fEsqueci" class="hide" novalidate>
-        <h2>Esqueci a senha</h2>
-        <div id="mEsqueci" class="msg hide" role="alert"></div>
-        <div id="esqA">
-          <p class="mut">Digite o seu usuário. Se houver e-mail cadastrado, mandamos um código de 6 dígitos (vale 15 min).</p>
-          <label for="esqUsuario">Usuário</label>
-          <input id="esqUsuario" autocomplete="username" autocapitalize="none" spellcheck="false">
-          <button type="submit" class="cheio">Mandar o código</button>
-        </div>
-        <div id="esqB" class="hide">
-          <label for="esqCodigo">Código que chegou no e-mail</label>
-          <input id="esqCodigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
-          <label for="esqNova1">Senha nova</label>
-          <input id="esqNova1" type="password" autocomplete="new-password">
-          <label for="esqNova2">Repita a senha nova</label>
-          <input id="esqNova2" type="password" autocomplete="new-password">
-          <button type="submit" class="cheio">Trocar a senha</button>
-        </div>
-        <div class="rodape"><button type="button" class="lnk" id="bVoltar">Voltar para o login</button></div>
-      </form>
-    </div>
-    <div class="versao" id="versao"></div>
+<!-- As folhas montadas. Na impressão só elas aparecem. -->
+<div id="telaFolhas" class="hide">
+  <div class="barraF">
+    <button type="button" class="sec" id="fVoltar">← Voltar e editar</button>
+    <button type="button" class="ok" id="fImp">🖨 Imprimir</button>
+    <button type="button" class="sec" id="fPdf" title="Baixa o formulário em PDF, pronto">Salvar PDF</button>
+    <span class="sub" id="fAviso"></span>
   </div>
-</section>
-
-<!-- ============================== SISTEMA ============================== -->
-<div id="telaApp" class="hide">
-  <header>
-    <div style="display:flex;align-items:center">
-      <span class="cmarca cmTopo cm-intro" data-marca aria-label="CRAS Jardim Brasília"></span>
-      <b>CRAS · Atendimento</b>
-    </div>
-    <div class="hdr-r">
-      <!-- Comunicados (triângulo): o comunicados.js põe a bolinha com o número e a cor -->
-      <button id="bAv" class="hbtn" type="button" title="Comunicados e avisos" aria-label="Comunicados">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-      </button>
-      <!-- Anotações (só a pessoa vê; salva sozinho): o anotacoes.js -->
-      <button id="bNota" class="hbtn" type="button" title="Minhas anotações (só você vê; salva sozinho)" aria-label="Minhas anotações">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
-      </button>
-      <!-- ICOM (Libras), como no topo do sistema de hoje: liga o cronômetro para quem está em triagem ou em atendimento, ou lança à mão (icom.js) -->
-      <button id="bIcom" class="hbtn" type="button" title="ICOM (Libras): liga o cronômetro para quem está selecionado, ou lança à mão" aria-label="ICOM (Libras)">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h3l2 5-2 1a12 12 0 0 0 7 7l1-2 5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>
-      </button>
-      <!-- Documentos da pessoa (clipe): pede o CPF e guarda fotos/PDF até 2 MB (documentos.js) -->
-      <button id="bDocs" class="hbtn" type="button" title="Documentos da pessoa (pelo CPF; até 2 MB, o limite do DATAPREV)" aria-label="Documentos da pessoa">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
-      </button>
-      <!-- Links úteis (corrente): a lista vem do banco (links.js) -->
-      <button id="bLinks" class="hbtn" type="button" title="Links úteis" aria-label="Links úteis">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-      </button>
-      <!-- 09/12: o app "Fim do dia" (fim-do-dia.js). Fora do modo: liga o Fim do dia. Dentro: volta
-           para o sistema completo (ou para a tela do Fim do dia, se a pessoa abriu outra tela). -->
-      <button id="bModo" class="hbtn" type="button" title="Fim do dia" aria-label="Fim do dia">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-        <span class="bmTxt">Fim do dia</span>
-      </button>
-      <button id="bConta" class="hbtn" title="Conta">
-        <svg class="ico u" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-        <span><span id="quem"></span><small id="quemP"></small></span>
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
-      <div id="menuConta" class="menu hide">
-        <!-- os ícones são os mesmos do menu de hoje -->
-        <!-- Minha área (parte 6b): assinatura dos formulários e atalho para a estatística (minha-area.js) -->
-        <button type="button" id="bMenuEu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Minha área</button>
-        <button type="button" id="bMenuCfg" class="hide"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Configurações</button>
-        <!-- 05/12: aviso sonoro (o texto vem do topo.js). 07/12 (Irving): "Consulta ↔ descrição", Trocar senha,
-             Comunicados e orientações e Sugestões e bugs foram para a Minha área; "Falta lançar" para Configurações. -->
-        <button type="button" id="bSom"></button>
-        <!-- 06/12: Sobre o sistema (versão 2.0 e a mensagem de boas-vindas), sobre.js -->
-        <button type="button" id="bMenuSobre"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Sobre o sistema</button>
-        <hr>
-        <button type="button" data-sair><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>Sair</button>
-        <!-- 07/12 (Irving): os temas ficam no fim do menu, abaixo de "Sobre o sistema" e "Sair" -->
-        <hr>
-        <div id="bTema"></div>
-      </div>
-      <!-- O painel do triângulo dos comunicados (o comunicados.js preenche) -->
-      <div id="avPanel" class="menu hide"></div>
-    </div>
-  </header>
-
-  <!-- A gaveta da fila: encolhida é a tira; ao abrir, mostra a bolha, as abas e os cartões. -->
-  <aside id="filaPainel">
-    <div id="filaTira"></div>
-    <div class="cheia">
-      <!-- dois lados, como hoje: a Fila e o Histórico (telas de consulta fora da barra de abas) -->
-      <div class="lado"><button type="button" id="ldF" class="on">Fila</button><button type="button" id="ldH">Histórico</button></div>
-      <div id="ladoHist" class="hide"><div class="htabs" id="htabs"></div></div>
-      <div id="ladoFila">
-        <div class="ahd">
-          <!-- Reunião (parte futura): escondido -->
-          <button type="button" class="pill hide" id="bReu" title="Reunião (parte futura)">Reunião</button>
-          <span style="flex:1"></span>
-          <!-- ícones desenhados (os mesmos de hoje): os caracteres "＋"/"⟳" da fonte ficavam fora do centro do botão -->
-          <button type="button" class="pill ic" id="bAdd" title="Adicionar nome à fila"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-          <button type="button" class="pill ic" id="bAtu" title="Atualizar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg></button>
-        </div>
-        <div id="bolha" class="bolha hide">
-          <label for="cpf">CPF</label>
-          <input id="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00">
-          <label for="nome">Nome <small style="font-weight:400">(vem sozinho pelo CPF; sem CPF, digite)</small></label>
-          <input id="nome">
-          <div id="cpfH" class="sub"></div>
-          <label for="ncl">Classificação <small style="font-weight:400">(se escolher, já entra triado)</small></label>
-          <select id="ncl"><option value="">— triagem depois —</option></select>
-          <details class="bolObs" id="nobsD"><summary>Observação <small style="font-weight:400">(opcional)</small></summary><textarea id="nobs" rows="2" maxlength="1500"></textarea></details>
-          <div class="bolAc">
-            <button type="button" id="bColocar">Colocar na fila</button>
-            <button type="button" class="sec" id="bAtender" title="Coloca na fila e já abre o atendimento com você">Atender</button>
-            <button type="button" class="amarelo" id="bOrient" title="Era só orientação: registra como ORIENTAÇÕES TRIAGEM sem passar pela fila">Orientação</button>
-          </div>
-        </div>
-        <div class="ptabs" id="ptabs"></div>
-        <button type="button" class="sec sm hide" id="bAuto">Voltar à ordem automática</button>
-        <!-- a lista fica sempre aberta (o "Recolher / Ver fila" foi tirado no sistema de hoje) -->
-        <div id="prox"></div>
-      </div>
-    </div>
-  </aside>
-  <button type="button" id="bFila" class="sec">Fila (0)</button>
-
-  <main>
-    <nav class="nav" id="nav"></nav>
-    <!-- faixa amarela "você tem um atendimento aberto" (desenhada pelo fila.js) -->
-    <div id="meuAb" class="row hide"></div>
-    <div id="vista"></div>
-  </main>
+  <div id="livro"></div>
 </div>
 
-<!-- Biblioteca oficial do Supabase, versão FIXA (não muda sozinha e quebra o sistema). -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Tudo é carregado como script (e não por fetch) para funcionar também abrindo o arquivo
+     direto, com dois cliques, sem servidor. -->
 <script src="js/config.js"></script>
-<script src="js/marca.js"></script>
-<script src="js/bd.js"></script>
-<script src="js/sessao.js"></script>
-<script src="js/app.js"></script>
-<script src="js/alertas.js"></script>
-<script src="js/conta.js"></script>
-<script src="js/usuarios.js"></script>
-<script src="js/configuracoes.js"></script>
-<script src="js/fila.js"></script>
+<script src="js/imagens.js"></script>
+<script src="js/unidade.js"></script>
+<script src="js/acesso.js"></script>
+<script src="js/dados.js"></script>
+<script src="rapido/motor.js"></script>
 <script src="js/formularios.js"></script>
-<!-- modo rápido dos formulários (HTML, sem o Google): a conta dos campos (gerada do Formularios.gs) e a janela -->
-<script src="js/form-rapido-dados.js"></script>
-<script src="js/form-rapido.js"></script>
-<script src="js/legado.js"></script>
-<script src="js/atendimento.js"></script>
-<script src="js/historico.js"></script>
-<script src="js/visitas.js"></script>
-<script src="js/atendimentos-hist.js"></script>
-<script src="js/dia.js"></script>
-<script src="js/reuniao.js"></script>
-<script src="js/certidoes.js"></script>
-<script src="js/icom.js"></script>
-<!-- Acompanhamento antes da Estatística: a ordem das abas é a ordem destes arquivos (como no antigo).
-     As telas de acompanhamento (DSF, FPGB…) vêm DEPOIS dele: elas se registram no Acomp. -->
-<script src="js/acompanhamento.js"></script>
-<script src="js/dsf.js"></script>
-<script src="js/fpgb.js"></script>
-<script src="js/suas.js"></script>
-<script src="js/unipessoal.js"></script>
-<script src="js/unipessoal-relatorio.js"></script>
-<script src="js/condicionalidade.js"></script>
-<script src="js/casos-rede.js"></script>
-<script src="js/estatistica.js"></script>
-<script src="js/relatorios.js"></script>
-<script src="js/ci.js"></script>
-<script src="js/minha-area.js"></script>
-<!-- Parte 8b: comunicados (triângulo), anotações (janela flutuante) e sugestões. Vêm ANTES do topo.js,
-     que liga os botões novos do topo e do menu da conta. -->
-<script src="js/comunicados.js"></script>
-<script src="js/anotacoes.js"></script>
-<script src="js/sugestoes.js"></script>
-<script src="js/documentos.js"></script>
-<script src="js/links.js"></script>
-<script src="js/sobre.js"></script>
-<script src="js/pendencias.js"></script>
-<!-- 09/12: o app "Fim do dia" (precisa do App, do Dia, do Reuniao e do Documentos, que vêm antes) -->
-<script src="js/fim-do-dia.js"></script>
-<script src="js/tema.js"></script>
-<script src="js/topo.js"></script>
-<script src="js/login.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* =====================================================================================
-   formulario.js — monta um formulário em HTML a partir do modelo convertido do Google Docs
+   motor.js — monta um formulário em HTML a partir do modelo convertido do Google Docs
    (modelos/*.js) e dos valores dos campos (dados/*.js), e divide em folhas A4 para imprimir.
 
    Por que assim: o texto do modelo vem do próprio Docs da Prefeitura (convertido, não
@@ -15,7 +15,7 @@
    Regras de quebra (as mesmas do Script, mais a da frente e verso):
      - DSF: o recibo começa sempre numa folha nova;
      - certidão: o Anexo II começa sempre numa folha ÍMPAR (folha 3), e a folha 2 sai em branco,
-       sem cabeçalho (Irving, 06/12/2026: a equipe imprime frente e verso).
+       sem cabeçalho (a equipe imprime frente e verso).
    ===================================================================================== */
 (function () {
   'use strict';
@@ -23,10 +23,10 @@
   const QUEBRAS = {
     // encolher: o pedido da certidão tem que caber na folha 1 (diminui as linhas em branco)
     CERT: { re: /^(1\.\s*)?IDENTIFICA[ÇC][ÃA]O DO\(A\) REQUERENTE/i, impar: true, encolher: true },
-    // DSF (Irving, 06/12/2026): o recibo sai numa folha separada, na 3; se o parecer passar da
+    // DSF: o recibo sai numa folha separada, na 3; se o parecer passar da
     // folha 2, o recibo vai para a próxima ímpar (5, 7...). O parecer pode ocupar a folha 2.
     DSF: { re: /^DIRETORIA DE BENEF[IÍ]CIOS SOCIOASSISTENCIAIS/i, impar: true, encolher: false },
-    // DMAE (Irving, 06/12/2026): as assinaturas e a data ficam na folha 1. No Google elas caem
+    // DMAE: as assinaturas e a data ficam na folha 1. No Google elas caem
     // no alto da folha 2; aqui as linhas em branco da folha 1 diminuem até elas caberem.
     // O recibo do DMAE começa sempre numa folha nova (não deixa o título sozinho no pé da folha 2).
     // Exclusão de pessoa: com o cabeçalho novo (mais alto) passava um pouco da folha; cabe numa só
@@ -34,13 +34,13 @@
     DMAE: { folha1: /^Data:\s*\{\{DATA\}\}/, re: /^RECIBO\s*$/, impar: false }
   };
 
-  /** Ajustes de modelo pedidos pelo Irving (06/12/2026) que o Google não faz: rodam depois de
+  /** Ajustes de modelo pedidos pela equipe que o Google não faz: rodam depois de
    *  preencher os campos e antes de dividir em folhas. O modelo do Google continua igual. */
   const AJUSTES = {
-    // Pró-Pão (Irving, 07/12/2026): o cabeçalho da folha 1 fica igual ao da folha 2 (no modelo a
+    // Pró-Pão: o cabeçalho da folha 1 fica igual ao da folha 2 (no modelo a
     // caixa da folha 1 encosta no logo e na borda da moldura). Copia a posição do logo e da caixa.
     PROPAO(raiz) {
-      const logos = raiz.querySelectorAll('img[src*="img-f5c5f36072"]');
+      const logos = raiz.querySelectorAll('img[data-img="logo"]');
       const caixas = Array.from(raiz.querySelectorAll('.txbx')).filter(t => /PROTE[ÇC]/.test(t.textContent));
       if (logos.length < 2 || caixas.length < 2) return;
       logos[0].style.marginLeft = logos[1].style.marginLeft; logos[0].style.marginTop = logos[1].style.marginTop;
@@ -89,7 +89,7 @@
       }
       // 2) cabeçalho federal do Termo de Declaração: brasão centralizado e, embaixo, o nome do
       //    Ministério centralizado (no modelo o texto fica justificado e partido ao lado do brasão)
-      const bras = raiz.querySelector('img[src*="img-81116a1def"]');
+      const bras = raiz.querySelector('img[data-img="brasao"]');
       if (bras) {
         bras.style.float = 'none'; bras.style.display = 'block'; bras.style.margin = '0 auto 2pt';
         const pb = bras.closest('.p'); pb.style.marginLeft = '0'; pb.style.textAlign = 'center'; pb.style.lineHeight = '0';
@@ -216,7 +216,7 @@
       el.style.left = (item.left - pr.left) + 'px';
       el.style.top = (item.top - pr.top) + 'px';
     });
-    // Dentro de uma moldura (célula de tabela) nada passa da borda (Irving, 06/12/2026: o
+    // Dentro de uma moldura (célula de tabela) nada passa da borda (o
     // cabeçalho do Pró-Pão tem que ficar dentro do enquadramento). Se passar da direita, logo e
     // caixa andam juntos para a esquerda, para a caixa não cobrir o logo.
     grupos.forEach((itens, caixa) => {

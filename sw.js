@@ -1,41 +1,63 @@
-/* =====================================================================================
-   sw.js — o "service worker" do app Fim do dia (09/12/2026).
-   É o que faz o navegador aceitar instalar o app. De propósito, ele NÃO guarda o sistema em
-   cache: a tela vem sempre da internet, como antes (assim ninguém fica preso numa versão
-   velha, e a faixa "Saiu uma versão nova" continua valendo).
-   A única coisa que ele faz: quando a internet cai e a pessoa abre ou recarrega a página,
-   mostra a página offline.html ("Sem internet") em vez do erro do navegador.
-   Só é registrado quando alguém usa o modo Fim do dia (fim-do-dia.js).
-   Mudou este arquivo? Troque a VERSAO: o navegador instala a nova sozinho.
-   ===================================================================================== */
-const VERSAO = 'fim-do-dia-2026-12-09.1';
-const GUARDAR = ['offline.html', 'img/icone.svg'];
-
+/* sw.js — guarda os arquivos do gerador no navegador para ele abrir SEM internet.
+   Estratégia: entrega na hora o que está guardado e, se tiver internet, atualiza a cópia por
+   trás (a novidade aparece na próxima vez que abrir). O acesso (Apps Script) nunca passa por aqui.
+   Publicou arquivo novo ou mudou a lista? Troque a VERSAO. */
+const VERSAO = 'gf-2026-12-09.6';
+const ARQUIVOS = [
+    './',
+    'css/app.css',
+    'img/icone.svg',
+    'guia-dataprev.html',
+    'img/guia/dados-da-familia.png',
+    'img/guia/linha-da-pessoa.png',
+    'index.html',
+    'js/acesso.js',
+    'js/app.js',
+    'js/config.js',
+    'js/dados.js',
+    'js/formularios.js',
+    'js/imagens.js',
+    'js/unidade.js',
+    'manifest.webmanifest',
+    'rapido/estilo.css',
+    'rapido/fontes/corben-400.woff2',
+    'rapido/fontes/corben-700.woff2',
+    'rapido/libs/html2canvas.min.js',
+    'rapido/libs/jspdf.umd.min.js',
+    'rapido/modelos/CAMPO.js',
+    'rapido/modelos/CERT_CAS_MAT.js',
+    'rapido/modelos/CERT_CAS_TERMO.js',
+    'rapido/modelos/CERT_NASC_MAT.js',
+    'rapido/modelos/CERT_NASC_TERMO.js',
+    'rapido/modelos/COMPAR.js',
+    'rapido/modelos/CONSULTA.js',
+    'rapido/modelos/DESLIG.js',
+    'rapido/modelos/DMAE.js',
+    'rapido/modelos/DMAE_CANC.js',
+    'rapido/modelos/DSF_CESTA.js',
+    'rapido/modelos/DSF_FRALDA.js',
+    'rapido/modelos/EXCFAM.js',
+    'rapido/modelos/EXCPES.js',
+    'rapido/modelos/PROPAO.js',
+    'rapido/modelos/RG.js',
+    'rapido/modelos/TRANSF.js',
+    'rapido/modelos/UNICONS.js',
+    'rapido/motor.js',
+];
 self.addEventListener('install', ev => {
-  ev.waitUntil(caches.open(VERSAO).then(c => c.addAll(GUARDAR)).then(() => self.skipWaiting()));
+  ev.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
 });
-
 self.addEventListener('activate', ev => {
-  ev.waitUntil((async () => {
-    // A "pré-carga" deixa a página vir da internet sem esperar o service worker acordar.
-    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch (e) { } }
-    const chaves = await caches.keys();
-    await Promise.all(chaves.filter(k => k !== VERSAO).map(k => caches.delete(k)));
-    await self.clients.claim();
-  })());
+  ev.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
-
 self.addEventListener('fetch', ev => {
-  // Só a abertura da página. Banco (Supabase), ajudante, JS e CSS passam direto, sem tocar.
-  if (ev.request.mode !== 'navigate') return;
-  ev.respondWith((async () => {
-    try {
-      const pre = await ev.preloadResponse;
-      if (pre) return pre;
-      return await fetch(ev.request);
-    } catch (e) {
-      const off = await caches.match('offline.html');
-      return off || Response.error();
-    }
-  })());
+  const req = ev.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  ev.respondWith(caches.open(VERSAO).then(async c => {
+    const guardado = await c.match(req, { ignoreSearch: true });
+    const rede = fetch(req).then(r => { if (r && r.ok) c.put(req, r.clone()); return r; }).catch(() => null);
+    if (guardado) { ev.waitUntil(rede); return guardado; }
+    return (await rede) || (await c.match('./index.html')) || Response.error();
+  }));
 });

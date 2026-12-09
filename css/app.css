@@ -1,0 +1,99 @@
+/* A tela do gerador (as folhas usam rapido/estilo.css). Tudo aqui fica preso a #topo, #app,
+   .barraF e #toast, para não mexer no desenho das folhas. */
+:root { --bg: #f5f5f7; --card: #fff; --tx: #1d1d1f; --mut: #6e6e73; --pri: #2f6fc7; --pri2: #1f56a3; --soft: #eef4fd;
+  --bd: #e3e6ec; --ok: #2f8f5b; --err: #c93c3c; --inp: #f6f7f9; --nav: #eef0f4; }
+body { background: var(--bg); color: var(--tx); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 15px; }
+.hide { display: none !important; }
+
+#topo { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+  background: rgba(255,255,255,.92); border-bottom: 1px solid var(--bd); backdrop-filter: blur(10px); }
+#topo .marca { display: flex; align-items: center; gap: 8px; background: none; color: var(--tx); font-weight: 700; font-size: 16px; padding: 4px 6px; min-height: 0; }
+#topo .marca:hover { background: var(--nav); }
+#topo .esp { flex: 1; }
+#tForm { font: inherit; font-size: 14px; max-width: 340px; min-width: 0; flex: 0 1 340px; padding: 7px 10px; border: 1px solid var(--bd); border-radius: 10px; background: var(--inp); color: var(--tx); }
+
+#app { max-width: 1040px; margin: 18px auto 60px; padding: 0 14px; }
+#app h2 { font-size: 21px; margin: 0 0 10px; }
+#app h3 { font-size: 16px; margin: 18px 0 8px; }
+.card { background: var(--card); border: 1px solid var(--bd); border-radius: 16px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 6px 20px rgba(30,40,70,.05); }
+.sub { color: var(--mut); font-size: 13.5px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+#topo button, #app button, .barraF button { font: inherit; font-weight: 600; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 10px;
+  background: var(--pri); color: #fff; cursor: pointer; }
+#topo button:hover, #app button:hover, .barraF button:hover { background: var(--pri2); }
+#topo button:disabled, #app button:disabled, .barraF button:disabled { opacity: .5; cursor: not-allowed; }
+button.ok { background: var(--ok) !important; } button.ok:hover { filter: brightness(.93); }
+button.sec { background: var(--nav) !important; color: var(--pri2) !important; } button.sec:hover { background: #e2e6ee !important; }
+button.lnk, button.ghost { background: none !important; color: var(--mut) !important; font-weight: 500 !important; }
+button.lnk:hover, button.ghost:hover { color: var(--pri2) !important; text-decoration: underline; }
+button.dang { background: var(--err) !important; }
+button.sm { min-height: 32px !important; padding: 5px 11px !important; font-size: 13.5px !important; }
+
+#app label { display: block; font-size: 12.5px; color: var(--mut); margin: 6px 0 3px; font-weight: 600; }
+#app input:not([type=checkbox]):not([type=file]), #app select, #app textarea {
+  width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--bd); border-radius: 9px; background: var(--inp); color: var(--tx); }
+#app input:focus, #app select:focus, #app textarea:focus { outline: 2px solid #bcd3f3; border-color: var(--pri); background: #fff; }
+#app textarea { resize: vertical; }
+#app label.ck { display: inline-flex; align-items: center; gap: 6px; margin: 4px 14px 4px 0; color: var(--tx); font-weight: 500; font-size: 14px; cursor: pointer; }
+
+/* o formulário (mesmas classes do sistema original) */
+.ftit { margin: 18px 0 6px; padding: 6px 10px; border-left: 4px solid var(--pri); background: var(--soft); border-radius: 0 8px 8px 0; font-weight: 700; font-size: 14px; }
+table.ftab { width: 100%; border-collapse: separate; border-spacing: 8px 0; margin: 0 -8px; table-layout: fixed; }
+table.ftab td { vertical-align: top; }
+table.ctab { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.ctab th { text-align: left; font-size: 12px; color: var(--mut); padding: 4px; }
+table.ctab td { padding: 2px 3px; }
+table.ctab input { padding: 6px 7px !important; }
+.calc { margin: 8px 0; padding: 8px 12px; background: var(--soft); border-radius: 9px; }
+.pr { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 10px; background: #fafbfc; }
+.aviso-amarelo { background: #fff7e0; border-color: #f1d48a; }
+.acs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--bd); }
+
+/* escolha do formulário */
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+#app .grade button { background: var(--card) !important; color: var(--tx) !important; border: 1px solid var(--bd); text-align: left; min-height: 64px; font-weight: 600; }
+#app .grade button:hover { border-color: var(--pri); background: var(--soft) !important; }
+
+/* configurações */
+.logoPrev { width: 308px; height: 64px; border: 1px dashed var(--bd); border-radius: 6px; background: #fff center left / contain no-repeat; }
+.cabPrev { display: flex; gap: 12px; align-items: center; padding: 12px; background: #fff; border: 1px solid var(--bd); border-radius: 10px; overflow: auto; }
+.cabPrev .cx { border: 1px solid #000; padding: 4px 10px; text-align: center; font-family: 'Times New Roman', serif; font-size: 13px; min-width: 200px; line-height: 1.25; }
+
+/* entrar / termos */
+.estreito { max-width: 460px; margin: 30px auto; }
+.termos { max-height: 340px; overflow: auto; padding: 12px 14px; border: 1px solid var(--bd); border-radius: 10px; background: #fafbfc; font-size: 14px; line-height: 1.5; }
+.termos ol { padding-left: 20px; margin: 6px 0; } .termos li { margin: 4px 0; }
+.abas { display: flex; gap: 4px; margin-bottom: 12px; }
+#app .abas button { background: var(--nav) !important; color: var(--mut) !important; }
+#app .abas button.on { background: var(--pri) !important; color: #fff !important; }
+.msg { padding: 9px 12px; border-radius: 9px; font-size: 14px; margin: 10px 0; }
+.msg.err { background: #fdecec; color: #8f2626; } .msg.ok { background: #e7f5ec; color: #1f6b41; } .msg.info { background: var(--soft); color: var(--pri2); }
+
+/* as folhas na tela */
+#telaFolhas { background: #525659; min-height: 100vh; }
+.barraF { position: sticky; top: 0; z-index: 15; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--bd); }
+.barraF .sub { flex: 1; min-width: 200px; }
+#livro { padding: 14px 0; }
+body.paraPdf .folha { box-shadow: none; margin: 0; }
+body.paraPdf .folha.branca::after { content: none; }
+body.vendo-folhas #topo, body.vendo-folhas #app { display: none; }
+
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 50; max-width: 92vw; padding: 10px 16px; border-radius: 12px;
+  background: #1d1d1f; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.on { opacity: 1; } #toast.err { background: var(--err); } #toast.ok { background: var(--ok); }
+
+@media (max-width: 640px) {
+  #topo .marca span { display: none; }
+  #topo { flex-wrap: wrap; }
+  #tForm { order: 9; flex: 1 1 100%; max-width: none; }
+  table.ftab, table.ftab tbody, table.ftab tr, table.ftab td { display: block; width: 100% !important; }
+  table.ftab { margin: 0; }
+}
+
+@media print {
+  #topo, #app, .barraF, #toast { display: none !important; }
+  #telaFolhas { background: #fff; min-height: 0; }
+  #livro { padding: 0; }
+}
+.dica { background: #eef6ff; border-color: #c9defa; font-size: 14px; }

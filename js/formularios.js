@@ -1,36 +1,28 @@
 /* =====================================================================================
-   formularios.js — PARTE 3c + 3d: a tela de preencher formulário, o PDF na tela e o rascunho.
-   3c: Formulário de Consulta e Consulta Unipessoal + DATAPREV + rascunho no banco.
-   3d: os outros (Certidão, Comparecimento, RG, DMAE, Pró-Pão, Cancelamento DMAE,
-       Exclusões, Desligamento, Transferência, DSF Cesta/Fralda e Campo) + composição
-       familiar + pareceres do DSF.
+   formularios.js — a tela de preencher o formulário À MÃO.
 
-   De onde veio: o motor é uma cópia do Index.html do sistema atual (campos, layout,
-   DATAPREV, PDF.js), com o "fio" novo:
-     • os dados vêm de BD.rpc('formulario_dados') e o PDF de BD.ajudante('formGerar');
-     • a janela é a do App (uma só, larga e "fixa": não fecha clicando fora nem com Esc);
-     • o rascunho vai para o banco (tabela rascunhos), não para o navegador.
-
-   Por que a janela não fecha fácil: o formulário é longo. Fechar sem querer (Esc, clique
-   fora) perderia o que a pessoa digitou. Quem fecha é o ✕ ou o Cancelar, e antes o
-   rascunho é salvo.
-
-   O PDF não fica guardado: a tela mostra (PDF.js, porque o Chrome bloqueia o leitor dentro
-   da janela do Apps Script), imprime pelas imagens e, quando fecha, some. "Ver de novo"
-   pede outra vez ao ajudante pelo id do formulário.
+   É a mesma tela de preenchimento do sistema original (os mesmos campos, na ordem do papel,
+   as mesmas máscaras de CPF, data, telefone e dinheiro, os campos que aparecem e somem
+   conforme a escolha, a composição familiar com a renda calculada na hora, a certidão com
+   nascimento/casamento e o "Colar do DATAPREV"), só que SEM banco de dados:
+     • nada vem de uma base: tudo é digitado (ou colado do DATAPREV);
+     • nada é salvo: os dados da pessoa ficam só na memória desta página e somem ao fechar;
+     • quem assina, o nome do CRAS e os critérios de renda vêm de ⚙ Configurações (unidade.js).
    ===================================================================================== */
 const Form = (() => {
-  const e = App.esc;
+  'use strict';
+  const e = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const $ = (sel, raiz) => (raiz || J.el || document).querySelector(sel);
-  const cpfDig = v => String(v || '').replace(/\D/g, '');
   const T = v => String(v == null ? '' : v).trim();
-  const nrm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const nrm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/\s+/g, ' ').trim().toUpperCase();
+  const aviso = (m, tipo) => Tela.aviso(m, tipo);
 
-  // A janela aberta e o formulário dela.
-  const J = { el: null, fechar: null };
+  // A área do formulário aberto e o formulário dela.
+  const J = { el: null };
   let P = null;
 
+  // ---------- máscaras e catálogo de campos (cópia do sistema original) ----------
   // ---------- máscaras (as mesmas do atendimento; aqui não dá para chamar de lá) ----------
   function soDigitos(s) { return String(s || '').replace(/\D/g, ''); }
   function maskCpf(v) { const d = soDigitos(v).slice(0, 11); return d.length > 9 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4') : d.length > 6 ? d.replace(/(\d{3})(\d{3})(\d{1,3})/, '$1.$2.$3') : d.length > 3 ? d.replace(/(\d{3})(\d{1,3})/, '$1.$2') : d; }
@@ -85,8 +77,10 @@ const Form = (() => {
     'f.desMotivo': ['Motivo do desligamento', 'area'], 'f.nvNome': ['Novo responsável familiar: nome', 't'], 'f.nvCpf': ['CPF do novo RF', 'cpf'], 'f.nvNis': ['NIS do novo RF', 't'], 'f.nvParent': ['Parentesco com o RF atual', 't'], 'f.nvEndOp': ['Endereço do novo responsável', 'par', [['', 'Mesmo endereço do RF atual'], ['DIF', 'Endereço diferente']]], 'f.nvEnd': ['Endereço do novo responsável (rua, nº, complemento, bairro, CEP)', 't'], 'f.trMotivo': ['Motivo da transferência', 'area'], 'f.cancMotivo': ['Motivo do cancelamento', 'area'],
     'f.decisao': ['Decisão', 'par', [['', '— sem decisão agora —'], ['DEFERIDO', 'DEFERIDO'], ['INDEFERIDO', 'INDEFERIDO']]], 'f.parecer': ['', 'area']
   };
+  PSI_C['d.hoje'] = ['Data do formulário', 'dt'];
+  PSI_C['f.averig'] = ['Averiguação cadastral (a família tem outros moradores além do responsável)', 'chk'];
   PSI_C['c.moradia.sit'] = ['Situação', 'sel', PSI_L.sit];
-  // 07/12 (Irving): o valor do aluguel/financiamento ganhou a máscara de dinheiro (1.234,56),
+  // O valor do aluguel/financiamento tem a máscara de dinheiro (1.234,56),
   // a mesma da renda. Vazio continua vazio (não vira 0,00): só tem valor quem paga.
   PSI_C['c.moradia.valor'] = ['Valor R$ (aluguel / financiamento)', 'rs'];
   PSI_C['c.moradia.hab'] = ['Habitação', 'sel', PSI_L.hab];
@@ -121,11 +115,11 @@ const Form = (() => {
   const PSI_LAY = {
     /* Consulta Unipessoal: a mesma consulta + a tabela de moradores do Termo de Declaração.
        A tabela SÓ aparece na Averiguação: na Unipessoal a pessoa mora sozinha. */
-    UNICONS: P => P.aver ? PSI_LAY.CONSULTA(P).concat([
+    UNICONS: P => [R('f.averig')].concat(P.aver ? PSI_LAY.CONSULTA(P).concat([
       ['t', 'Termo de declaração · outros moradores (a linha 1 é o responsável)'],
-      ['n', 'Na Averiguação vêm os membros da planilha; dá para corrigir ou completar. Unipessoal (mora sozinho): não há outros moradores.'],
+      ['n', 'Unipessoal (mora sozinho): não há outros moradores. Esta tabela só aparece na Averiguação.'],
       ...[2, 3, 4, 5, 6].map(k => R(['f.m' + k + 'nome', 3], ['f.m' + k + 'nasc', 1.2], ['f.m' + k + 'par', 1.2], ['f.m' + k + 'cpf', 1.4]))
-    ]) : PSI_LAY.CONSULTA(P),
+    ]) : PSI_LAY.CONSULTA(P)),
     CONSULTA: P => [
       ['t', 'CAMPO 1 · preenchido pelo atendente ou assistente social'],
       ['b', 'prog'], P.f.prog && P.f.prog.OTT ? R('f.outro') : null, /* "Outro (qual)" só aparece com Outro marcado */
@@ -136,12 +130,12 @@ const Form = (() => {
       /* Consulta Unipessoal: sem renda atual (escrita à mão). Cadastro novo: sem NIS, sem data e sem renda da última atualização. */
       P.form === 'UNICONS' ? (P.f.situacao === 'CNO' ? null : R('f.dataUlt', 'f.rendaUlt')) : P.f.situacao === 'CNO' ? R('f.rendaAtual') : R('f.dataUlt', 'f.rendaUlt', 'f.rendaAtual'),
       ['t', 'CAMPO 2 · analista do sistema'],
-      ['n', 'Assinatura do analista: <b>' + e(P.d.assinatura.texto) + '</b>'],
+      ['n', 'Assinatura do analista: <b>' + e(P.d.assinatura.texto || '(preencha em ⚙ Configurações)') + '</b>'],
       R(['f.c1mun', 2], ['f.c1sit', 2]),
       /* situação SIBEC: pagamento/liberado/concedido → valor e data; encerrado/bloqueado/cancelado/suspenso → data e comentário */
       ['PAG', 'LIB', 'CON'].includes(P.f.c1sit) ? R(['f.c1valor', 1], ['f.c1data', 1])
         : ['ENC', 'BLO', 'CAN', 'SUS'].includes(P.f.c1sit) ? R(['f.c1data', 1], ['f.c1motivo', 3]) : null,
-      ['t', 'CAMPO 4 · observações (ligadas à descrição do atendimento)'], R('f.obs')
+      ['t', 'CAMPO 4 · observações'], R('f.obs')
     ].filter(Boolean),
     DSF: P => [
       ['t', '1. Solicitação'], ['n', 'Data: <b>' + e(P.d.hoje) + '</b>'], ['t', 'I. Identificação'],
@@ -165,14 +159,13 @@ const Form = (() => {
         P.f.familiar ? ['n', 'O parentesco sai na 2ª linha da assinatura do requerente. Sem familiar, sai "O PRÓPRIO / A PRÓPRIA" (nascimento) ou "CÔNJUGE" (casamento).'] : null,
         R(['f.rNome', 3], ['f.rSexo', 1]),
         casa && !P.f.familiar ? R('p.conjuge') : null,
-        casa ? ['n', 'Casamento: ao digitar o cônjuge, o NOME acima fica "PESSOA && CÔNJUGE" (vira "E" no papel). Escolha o SEXO da pessoa atendida: no papel sai FEMIN/MASC ou MASC/FEMIN, a mãe, o pai e o CPF da pessoa vão para o lado certo (ELA/DELA ou ELE/DELE). No lado do cônjuge, digite o CPF dele(a): se a pessoa estiver na base, a mãe e o pai vêm sozinhos.'] : null,
-        P.f.familiar && !casa ? ['n', 'Digite o CPF do familiar: se ele estiver na base, nome, nascimento, sexo, mãe e pai vêm sozinhos. Ao gerar, os dados dele ficam guardados na base.'] : null,
+        casa ? ['n', 'Casamento: ao digitar o cônjuge, o NOME acima fica "PESSOA && CÔNJUGE" (vira "E" no papel). Escolha o SEXO da pessoa atendida: no papel sai FEMIN/MASC ou MASC/FEMIN, a mãe, o pai e o CPF da pessoa vão para o lado certo (ELA/DELA ou ELE/DELE). No lado do cônjuge, digite a mãe, o pai e o CPF dele(a).'] : null,
+        P.f.familiar && !casa ? ['n', 'Preencha abaixo os dados do familiar que está no registro.'] : null,
         casa ? R('f.elaMae', 'f.elaPai') : R('f.rMae', 'f.rPai'), casa ? R('f.eleMae', 'f.elePai') : null,
         mat ? R(['f.ident', 1], ['f.matricula', 3]) : R(['f.ident', 1.4], ['f.termo', 1], ['f.livro', 1], ['f.folhas', 1]),
         casa ? R(['f.rData', 1], ['f.cpfDela', 1], ['f.cpfDele', 1]) : R('f.rData', 'f.rCpf'),
         R(['p.rua', 3], ['p.num', .8], ['p.comp', 1.4], ['p.tel', 1.6]), R(['p.bairro', 2], ['p.cidade', 2], ['p.cep', 1]),
-        /* CadÚnico começa em "Não" e o NIS fica escondido; "Sim" abre o NIS (pedido do Irving, 05/12).
-           Quem já tem NIS na base já vem com "Sim" (ver o psiAbrir). */
+        /* CadÚnico começa em "Não" e o NIS fica escondido; "Sim" abre o NIS. */
         P.f.cad === 'S' ? R('f.cad', 'p.nis') : R('f.cad'),
         ['t', 'Anexo II · identificação do(a) requerente'],
         R(['p.nome', 3], ['p.nacionalidade', 1.3], ['p.estcivil', 1.3]),
@@ -183,7 +176,7 @@ const Form = (() => {
     COMPAR: P => [
       ['n', 'Declaro, para os devidos fins, que o(a) Sr.(a)…'], R(['p.nome', 3], ['p.cpf', 1.4]),
       ['n', '…residente na…'], R(['p.rua', 3], ['p.num', .8], ['p.comp', 1.4]), R(['p.bairro', 2], ['p.cep', 1]),
-      ['n', '…compareceu ao CRAS Jardim Brasília para…'], R(['f.motivoC', 3], ['f.inicio', 1], ['f.fim', 1])
+      ['n', '…compareceu ao CRAS para…'], R(['f.motivoC', 3], ['f.inicio', 1], ['f.fim', 1])
     ],
     RG: P => [
       ['t', '2 Identificação do cidadão'], R('p.nome'), R('p.mae', 'p.pai'),
@@ -191,12 +184,12 @@ const Form = (() => {
       R(['p.rua', 3], ['p.num', .8], ['p.comp', 1.4]), R(['p.bairro', 2], ['p.cep', 1]),
       ['t', '3. Motivo do encaminhamento'], R('f.motivo'), R('f.outroTxt'),
       ['t', '4 Responsável pelo encaminhamento'],
-      ['n', '<b>' + e(P.d.assinatura.nome) + '</b> · documento ' + e(P.d.assinatura.registro || '(cadastre o registro em ⚙️ Usuários)')]
+      ['n', '<b>' + e(P.d.assinatura.nome) + '</b> · documento ' + e(P.d.assinatura.registro || '(preencha o registro em ⚙ Configurações)')]
     ],
     DMAE: P => [
       R(['f.vez', 1], ['f.codigo', 2]), ['t', 'I – Identificação'], R(['p.nome', 3], ['p.nasc', 1]),
       R(['p.rua', 3], ['p.num', .8], ['p.comp', 1.4]), R(['p.bairro', 2], ['p.cep', 1]),
-      ['n', 'No papel o complemento sai junto do endereço (o formulário não tem campo próprio); na base ele fica separado. A descrição de cada membro sai junto da ocupação ("Ocupação - Descrição").'],
+      ['n', 'No papel o complemento sai junto do endereço (o formulário não tem campo próprio). A descrição de cada membro sai junto da ocupação ("Ocupação - Descrição").'],
       R(['p.rg', 2], ['p.rguf', .8], ['p.cpf', 1.6]), R(['p.natural', 2], ['p.estcivil', 1]),
       R(['p.profissao', 2], ['p.tel', 1]), R('p.nis'),
       ['t', 'II – Composição familiar'], ['b', 'comp'], ['b', 'calc'],
@@ -228,7 +221,7 @@ const Form = (() => {
       R('f.infos'), ['t', '5. Conclusões'], ['n', 'Cabem 6 linhas de uns 95 caracteres (cerca de 560 letras).'], R('f.concl'),
       ['t', '6. Encaminhamentos (pode marcar mais de um)'], R('f.eCad', 'f.eServ'), R('f.eDoc', 'f.eGest'), R(['f.eOutroTxt', 3], ['f.eNenhum', 1]),
       ['t', '7. Entrevistador(a)'],
-      ['n', 'Vem da sua assinatura; dá para trocar. O CPF fica guardado no seu usuário (aba USUARIOS) para as próximas vezes, em qualquer computador.'],
+      ['n', 'Vem de quem assina (⚙ Configurações); dá para trocar aqui.'],
       R(['f.entNome', 3], ['f.entCpf', 1.4])
     ].filter(Boolean),
     DMAE_CANC: P => [
@@ -258,11 +251,7 @@ const Form = (() => {
   }
 
   /** Certidão: "Não" no CadÚnico tira o NIS do papel (guarda na memória do formulário);
-   *  voltar para "Sim" devolve o NIS que estava. A base de pessoas não perde o NIS: o banco
-   *  só troca o NIS quando vem um valor (sql/08, pessoa_salvar). */
-  /** "🔗 Consulta ↔ descrição" do menu da conta (topo.js). Sem o topo carregado = ligado. */
-  function eloOn() { return typeof Topo === 'undefined' || !Topo.eloLigado || Topo.eloLigado(); }
-
+   *  voltar para "Sim" devolve o NIS que estava. */
   function certCadSync(P) {
     if (!P || P.form !== 'CERT') return;
     const nis = String(P.p.nis == null ? '' : P.p.nis).trim();
@@ -272,7 +261,7 @@ const Form = (() => {
 
   function psiCampo(k) {
     const c = PSI_C[k] || [k, 't'];
-    const src = { p: P.p, f: P.f, c: P.comp }[k.split('.')[0]];
+    const src = { p: P.p, f: P.f, c: P.comp, d: P.d }[k.split('.')[0]];
     const v = pv(src, k.split('.').slice(1).join('.'));
     const redraw = ['f.tipo', 'f.ident', 'f.rSexo', 'f.c1sit', 'f.realiz', 'f.nMot', 'f.situacao', 'f.nvEndOp', 'f.cad'].indexOf(k) >= 0 ? ' data-redraw="1"' : '';
     let h;
@@ -287,7 +276,7 @@ const Form = (() => {
       h = '<textarea data-b="' + k + '" rows="' + (k === 'f.parecer' ? 6 : 3) + '">' + e(v || '') + '</textarea>';
     } else if (c[1] === 'chk') {
       return '<label class="ck" style="margin-top:26px"><input type="checkbox" data-b="' + k + '" ' + (v ? 'checked' : '') +
-        (k === 'f.familiar' ? ' data-redraw="1"' : '') + '>' + e(c[0]) + '</label>';
+        (k === 'f.familiar' || k === 'f.averig' ? ' data-redraw="1"' : '') + '>' + e(c[0]) + '</label>';
     } else if (c[1] === 'rs') {
       h = '<input data-b="' + k + '" value="' + e(rsFmt(v, k !== 'f.c1valor' && k !== 'c.moradia.valor')) + '" inputmode="numeric" data-mask="rs">';
     } else {
@@ -304,21 +293,6 @@ const Form = (() => {
 
   /* programas do cabeçalho do Formulário de Consulta (a mesma ordem do papel) */
   const PSI_PROG = [['BSF', 'Bolsa Família'], ['CMG', 'CEMIG'], ['OXG', 'Oxigenoterapia'], ['CCP', 'Concurso Público'], ['IDJ', 'ID Jovem'], ['INC', 'INCRA'], ['DIN', 'Desconto INSS'], ['HAB', 'Habitação'], ['BB', 'BPC/LOAS – Requerimento'], ['BBB', 'BPC/LOAS – Beneficiário'], ['CVG', 'Carteirinha Viagem'], ['OTT', 'Outro']];
-
-  /**
-   * A linha "Formulário de consulta: …" no fim da descrição do atendimento. Gerar de novo
-   * substitui a linha (não repete). Devolve a descrição nova (ou a mesma, se nada marcado).
-   */
-  function consultaNaDesc(desc, f) {
-    const pr = (f && f.prog) || {};
-    const l = PSI_PROG.filter(x => pr[x[0]]).map(x =>
-      x[0] === 'OTT' && T(f.outro) ? 'Outro: ' + T(f.outro) : x[1]);
-    if (!l.length) return desc;
-    const ds = String(desc || '').split('\n').filter(x => x.indexOf('Formulário de consulta: ') !== 0);
-    while (ds.length && !ds[ds.length - 1].trim()) ds.pop();
-    ds.push('Formulário de consulta: ' + l.join(', ') + '.');
-    return ds.join('\n');
-  }
 
   // =====================================================================================
   // Blocos do formulário
@@ -477,7 +451,7 @@ const Form = (() => {
     if (o.codfam) P.f.codfam = o.codfam;
     if (!ach.length) { $('#dpRes').textContent = 'Não reconheci nada no texto colado.'; return; }
     psiDesenha();
-    App.aviso('DATAPREV: ' + ach.join(', ') + ' preenchido(s). Confira antes de gerar.', 'ok');
+    aviso('DATAPREV: ' + ach.join(', ') + ' preenchido(s). Confira antes de gerar.', 'ok');
   }
 
   /** Quadro "Dados da família": endereço, contato, renda per capita, data e código familiar. */
@@ -512,7 +486,7 @@ const Form = (() => {
 
     if (!ach.length) { $('#dpRes').textContent = 'Nada novo para completar (ou não reconheci o texto).'; return; }
     psiDesenha();
-    App.aviso('DATAPREV (dados da família): ' + ach.join(', ') + ' preenchido(s). Confira antes de gerar.', 'ok');
+    aviso('DATAPREV (dados da família): ' + ach.join(', ') + ' preenchido(s). Confira antes de gerar.', 'ok');
   }
 
   // =====================================================================================
@@ -522,7 +496,7 @@ const Form = (() => {
     if (!P || !J.el) return P;
     J.el.querySelectorAll('[data-b]').forEach(el => {
       const ks = el.dataset.b.split('.');
-      const raiz = { p: P.p, f: P.f, c: P.comp }[ks[0]];
+      const raiz = { p: P.p, f: P.f, c: P.comp, d: P.d }[ks[0]];
       if (!raiz) return;
       let t = raiz;
       for (let j = 1; j < ks.length - 1; j++) {
@@ -576,23 +550,6 @@ const Form = (() => {
     psiDesenha();
   }
 
-  /** "Apagar e começar de novo": apaga a composição guardada na base e recomeça com o RF. */
-  async function psiApagaComp() {
-    if (!P) return;
-    if (!(await App.confirmar('Apagar a composição familiar guardada desta pessoa?', 'Apagar', true))) return;
-    const P0 = P;
-    psiColeta();
-    const cpf = cpfDig(P0.p.cpf);
-    if (cpf.length !== 11) return App.aviso('A pessoa precisa de CPF para apagar a composição.', 'err');
-    try { await BD.rpc('composicao_apagar', { p_cpf: cpf }); }
-    catch (err) { return App.aviso(err && err.message || String(err), 'err'); }
-    if (P !== P0) return;
-    P0.compInfo = null;
-    P0.comp = { membros: [{ nome: P0.p.nome, parent: 'RF' }], moradia: {}, beneficios: [], benOutro: '' };
-    psiDesenha();
-    App.aviso('Composição apagada.', 'ok');
-  }
-
   /** Hora + 10 min (Comparecimento: "das 09:10 às 09:20"). */
   function psiMais10(h) {
     const m = /^(\d{1,2}):(\d{2})/.exec(h || '');
@@ -626,31 +583,6 @@ const Form = (() => {
   // =====================================================================================
   // Pareceres anteriores do DSF
   // =====================================================================================
-  async function carregaPareceres() {
-    const P0 = P;
-    if (!P0 || P0.parBuscando) return; // um redesenho no meio da busca não busca de novo
-    P0.parBuscando = true;
-    const cpf = cpfDig(P0.p.cpf);
-    if (cpf.length !== 11) { P0.par = []; P0.parBuscando = false; mostraPareceres(); return; }
-    try { P0.par = await BD.rpc('parecer_listar', { p_cpf: cpf }) || []; }
-    catch (err) { P0.par = []; } // sem permissão o banco recusa; o formulário continua
-    P0.parBuscando = false;
-    if (P === P0) mostraPareceres();
-  }
-  function mostraPareceres() {
-    const el = $('#psiPar');
-    if (!el || !P) return;
-    const l = P.par || [];
-    el.innerHTML = l.length ? '<b>Pareceres anteriores</b>' + l.map(x =>
-      '<div class="pr"><small>' + e(x.data) + ' · ' + e(x.tipo) + (x.decisao ? ' · <b>' + e(x.decisao) + '</b>' : '') +
-      (x.url ? ' · <a href="' + e(x.url) + '" target="_blank" rel="noopener">PDF</a>' : '') + '</small>' +
-      '<div style="white-space:pre-wrap">' + e(x.texto) + '</div><small>' + e(x.ass) + '</small></div>').join('')
-      : 'Nenhum parecer anterior para este CPF.';
-  }
-
-  // =====================================================================================
-  // Certidão (cópia do sistema atual)
-  // =====================================================================================
   const CERT_CIDADE = 'Uberlândia-MG';
   const CERT_INDIV = ['rNome', 'rCpf', 'rData', 'rFiliacao', 'rMae', 'rPai', 'rSexo', 'matricula', 'termo', 'livro', 'folhas', 'elaFilha', 'eleFilho', 'elaMae', 'elaPai', 'eleMae', 'elePai', 'cpfDela', 'cpfDele'];
   /* Certidão: nome do registro automático. Nascimento = a pessoa; casamento = "PESSOA && CÔNJUGE". */
@@ -665,7 +597,7 @@ const Form = (() => {
     if (P.f.tipo !== 'CASA') return;
     const sx = nrm(T(P.f.rSexo).split('/')[0]);
     if (!sx) return;
-    P.p.sexo = sx.indexOf('FEM') === 0 ? 'FEMININO' : 'MASCULINO'; // o sexo fica guardado na base
+    P.p.sexo = sx.indexOf('FEM') === 0 ? 'FEMININO' : 'MASCULINO';
     const fem = sx.indexOf('FEM') === 0;
     const cpf = T(P.p.cpf), ca = P.ca = P.ca || {};
     const mae = T(P.p.mae), pai = T(P.p.pai);
@@ -689,42 +621,7 @@ const Form = (() => {
     });
   }
   /* .24: CPF digitado no registro (familiar na certidão de nascimento; CPF dela / dele no casamento)
-     busca a pessoa na base e preenche só os campos ainda vazios. */
-  async function certCpfBusca(k, el) {
-    const P0 = P;
-    if (!P0 || P0.form !== 'CERT') return;
-    const d = String(el.value || '').replace(/\D/g, ''), casa = P0.f.tipo === 'CASA';
-    if (d.length !== 11 || P0.cpfBusc === k + d) return;
-    if (casa ? k === 'f.rCpf' : (k !== 'f.rCpf' || !P0.f.familiar)) return;
-    if (d === String(P0.p.cpf || '').replace(/\D/g, '')) return;
-    P0.cpfBusc = k + d;
-    let r;
-    try { r = await BD.rpc('formulario_dados', { p_form: 'CERT', p_cpf: d }); } catch (err) { return; }
-    if (P !== P0 || el.value.replace(/\D/g, '') !== d) return;
-    psiColeta();
-    const f = P0.f, pes = (r && r.pessoa) || {}, dd = pes.dados || {};
-    if (!pes.nome) return App.aviso('CPF não encontrado na base.', 'err');
-    const x = { nome: pes.nome || '', nasc: pes.nascimento || '', sexo: dd.sexo || '', mae: pes.mae || '', pai: dd.pai || '' };
-    const pz = (c, v) => { if (v && !T(f[c])) f[c] = v; };
-    if (!casa) { pz('rNome', x.nome); pz('rData', x.nasc); pz('rSexo', x.sexo); pz('rMae', x.mae); pz('rPai', x.pai); }
-    else { const ela = k === 'f.cpfDela'; pz(ela ? 'elaMae' : 'eleMae', x.mae); pz(ela ? 'elaPai' : 'elePai', x.pai); }
-    psiDesenha();
-    App.aviso('Dados de ' + (x.nome || 'CPF ' + el.value) + ' trazidos da base de pessoas.', 'ok');
-  }
-  /* Ao gerar: quem está no registro e não é a pessoa atendida (familiar, cônjuge) vai para a base. */
-  function certOutros(P) {
-    const f = P.f, c = v => T(v).replace(/\D/g, ''), eu = c(P.p.cpf), o = [];
-    if (f.tipo !== 'CASA') {
-      if (f.familiar && c(f.rCpf).length === 11 && c(f.rCpf) !== eu) o.push({ cpf: f.rCpf, nome: f.rNome, nasc: f.rData, sexo: f.rSexo, mae: f.rMae, pai: f.rPai });
-    } else {
-      /* casamento: o lado ELA é feminino e o ELE masculino; o cônjuge só é CRIADO na base (soNovo) */
-      [['cpfDela', 'elaMae', 'elaPai', 'FEMININO'], ['cpfDele', 'eleMae', 'elePai', 'MASCULINO']].forEach(([k, m, p, sx]) => {
-        if (c(f[k]).length === 11 && c(f[k]) !== eu) o.push({ cpf: f[k], nome: f.familiar ? '' : T(P.p.conjuge), sexo: sx, mae: f[m], pai: f[p], soNovo: 1 });
-      });
-    }
-    return o;
-  }
-  /* Ao gerar a certidão da PRÓPRIA pessoa: mãe e pai digitados no registro completam a base dela. */
+  /* Ao gerar a certidão da PRÓPRIA pessoa: mãe e pai digitados no registro completam os da pessoa. */
   function certGuardaPais(P) {
     const f = P.f, eu = T(P.p.cpf).replace(/\D/g, '');
     if (f.familiar) return;
@@ -752,237 +649,60 @@ const Form = (() => {
   // =====================================================================================
   // Rascunho (no banco)
   // =====================================================================================
-  const rascPendente = debounce(salvarRascunho, 4000);
-
-  async function salvarRascunho() {
-    const P0 = P;
-    if (!P0) return;
-    psiColeta();
-    const snap = JSON.stringify({ p: P0.p, f: P0.f, comp: P0.comp });
-    if (snap === P0.salvoJson) return;
-    try {
-      await BD.rpc('rascunho_salvar', {
-        p_chave: P0.chave,
-        p_form: P0.form,
-        p_cpf: cpfDig(P0.p.cpf),
-        p_nome: P0.p.nome || '',
-        p_dados: { p: P0.p, f: P0.f, comp: P0.comp }
-      });
-      P0.salvoJson = snap;
-    } catch (err) {
-      // Não atrapalha quem está digitando: um aviso só no log, uma vez por janela.
-      if (!P0.erroLogado) { P0.erroLogado = true; App.logErro('rascunho', err && err.message || err); }
-    }
+  // Hoje / agora (fuso de Brasília)
+  // =====================================================================================
+  function hojeBr() {
+    return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
+  }
+  function horaBr() {
+    return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
   }
 
-  async function fecharComRascunho() {
-    if (!P) { fecharJanela(); return; }
-    if (gerandoAgora(P)) return; // gerando: fechar agora deixaria o PDF sem ter onde aparecer
-    rascPendente.cancelar();
-    await salvarRascunho();
-    fecharJanela();
-  }
-
-  function fecharJanela() {
-    rascPendente.cancelar();
-    document.body.classList.remove('frmAb');
-    const f = J.fechar;
-    J.el = null; J.fechar = null; P = null;
-    try { if (f) f(); } catch (e) { }
-  }
+  /** A lista para a tela de escolha: [chave, título]. */
+  function lista() { return Object.keys(PSI_DEF).map(k => [k, PSI_DEF[k].t]); }
 
   // =====================================================================================
-  // Abrir
+  // Abrir (tudo começa em branco, com os mesmos valores iniciais do sistema original)
   // =====================================================================================
-  async function abrir(o) {
-    if (J.el) return App.aviso('Termine o formulário que está aberto.', 'err');
-    const def = PSI_DEF[o.form];
-    if (!def) return App.aviso('Formulário desconhecido.', 'err');
+  function abrir(form, el) {
+    const def = PSI_DEF[form];
+    if (!def) return aviso('Formulário desconhecido.', 'err');
+    J.el = el;
+    const ass = Unidade.assinatura();
+    const d = { hoje: hojeBr(), hora: horaBr(), assinatura: ass, criterios: Unidade.criterios() };
+    const pp = {}, f = {};
 
-    const j = App.janela('<p class="sub"><span class="spin"></span>Carregando dados…</p>', true, true);
-    J.el = j.el; J.fechar = j.fechar;
-    document.body.classList.add('frmAb'); // a gaveta da fila fica por cima da janela (como hoje)
-    ouve(J.el);
-
-    let d;
-    try {
-      d = await BD.rpc('formulario_dados', { p_form: o.form, p_cpf: cpfDig(o.pessoa && o.pessoa.cpf) }) || {};
-    } catch (err) {
-      fecharJanela();
-      return App.aviso(err && err.message || String(err), 'err');
-    }
-
-    // ---- pessoa: o que a base tem (dados + colunas) e, no fim, o que o atendimento sabe ----
-    const pp = {};
-    const dd = (d.pessoa && d.pessoa.dados) || {};
-    Object.keys(dd).forEach(k => { if (T(dd[k])) pp[k] = dd[k]; });
-    const pes = d.pessoa || {};
-    const setv = (k, v) => { if (T(v)) pp[k] = v; };
-    setv('nome', pes.nome); setv('cpf', pes.cpf); setv('nasc', pes.nascimento);
-    setv('mae', pes.mae); setv('tel', pes.telefone); setv('bairro', pes.bairro); setv('nis', pes.nis);
-    if (!T(pp.rua) && T(pes.endereco)) pp.rua = pes.endereco; // endereço da base antiga é a rua e o nº juntos
-    const op = o.pessoa || {};
-    Object.keys(op).forEach(k => { if (!T(pp[k])) setv(k, op[k]); });
-
-    // ---- campos do último formulário do mesmo tipo (sem o que é do dia) ----
-    const f = {};
-    if (d.ultimo && d.ultimo.f) {
-      Object.assign(f, d.ultimo.f);
-      ['decisao', 'parecer', 'cons', 'consRef', 'familiar', 'c1sit', 'c1valor', 'c1data', 'c1motivo']
-        .concat(o.form === 'UNICONS' ? ['rendaAtual'] : [])
-        .concat(o.form === 'CAMPO' ? ['dataEnt', 'realiz', 'nMot', 'nMotTxt', 'nSub1', 'nSub2', 'infos', 'concl'] : [])
-        .forEach(k => delete f[k]);
-    }
-
-    let aver = false;
-    if (o.form === 'CONSULTA') {
-      f.situacao = o.demanda === 'CADASTRO NOVO' ? 'CNO' : 'RDO';
-      f.prog = f.prog || {};
-      // A Observação deste formulário e a Descrição do atendimento são a mesma coisa — se o
-      // "🔗 Consulta ↔ descrição" do menu da conta estiver ligado (o padrão). Separadas, a
-      // observação começa vazia, como no antigo.
-      f.obs = eloOn() ? (o.desc || '') : '';
-      if (!f.c1sit) f.c1sit = 'NAO'; // SIBEC "não possui"; sem escolha, o CAMPO 2 sai sem assinatura
-      f.c1mun = f.c1mun || 'Uberlândia-MG';
-    } else if (o.form === 'UNICONS') {
-      // A Consulta Unipessoal é completada pelo pedido do slot; os membros SÓ existem na Averiguação.
-      const x = o.extra || {};
-      aver = T(x.aba).toUpperCase() === 'AVER';
-      const pz = (k, v) => { if (!T(pp[k]) && T(v)) pp[k] = T(v); };
-      pz('nome', x.nome); pz('cpf', x.cpf); pz('mae', x.mae); pz('nasc', x.nasc); pz('tel', x.tel);
-      pz('rua', x.rua); pz('num', x.num); pz('comp', x.comp); pz('bairro', x.bairro);
-      f.prog = f.prog || {};
-      f.obs = f.obs || '';
-      f.c1mun = f.c1mun || 'Uberlândia-MG';
-      const at = T(x.atualizacao).toUpperCase();
-      if (at === 'INCLUSAO') f.situacao = 'CNO';
-      else if (at === 'ATUALIZACAO') f.situacao = 'RDO';
-      if (aver) {
-        const ms = Array.isArray(x.membros) ? x.membros : [];
-        for (let j2 = 0; j2 < ms.length && j2 < 5; j2++) {
-          const k = j2 + 2; // membro 0 da lista = morador 2 do termo
-          f['m' + k + 'nome'] = T(ms[j2].nome);
-          f['m' + k + 'nasc'] = T(ms[j2].nasc);
-          f['m' + k + 'par'] = T(ms[j2].par);
-          f['m' + k + 'cpf'] = T(ms[j2].cpf);
-        }
-      } else {
-        // Unipessoal (mora sozinha): o último formulário podia trazer moradores de uma
-        // Averiguação antiga — apaga para não irem para o papel sem aparecer na tela.
-        for (let k = 2; k <= 6; k++) { delete f['m' + k + 'nome']; delete f['m' + k + 'nasc']; delete f['m' + k + 'par']; delete f['m' + k + 'cpf']; }
-      }
-    } else if (o.form === 'CERT') {
-      f.tipo = /CASAMENTO/.test(o.demanda || '') ? 'CASA' : 'NASC';
-      if (!d.ultimo) {
-        f.averb = true; f.ident = 'MAT';
-        f.rNome = certNomeAuto(f, pp);
-        f.rCpf = pp.cpf || '';
-        f.rData = f.tipo === 'NASC' ? (pp.nasc || '') : '';
-        f.rSexo = pp.sexo || '';
-        if (f.tipo === 'NASC') { f.rMae = pp.mae || ''; f.rPai = pp.pai || ''; }
-      }
-      f.cad = pp.nis ? 'S' : 'N';
-      if (!T(pp.cidade)) pp.cidade = CERT_CIDADE;
-      if (!T(f.cartorio)) f.cartorio = CERT_CIDADE;
-    } else if (o.form === 'COMPAR') {
-      f.inicio = T(o.entrada); // hora de entrada da pessoa no atendimento
-      f.fim = psiMais10(d.hora);
+    if (form === 'CONSULTA' || form === 'UNICONS') {
+      f.situacao = 'RDO'; f.prog = {}; f.obs = '';
+      f.c1mun = 'Uberlândia-MG';
+      if (form === 'CONSULTA') f.c1sit = 'NAO'; // SIBEC "não possui"; sem escolha, o CAMPO 2 sai sem assinatura
+    } else if (form === 'CERT') {
+      f.tipo = 'NASC'; f.averb = true; f.ident = 'MAT'; f.cad = 'N';
+      f.rNome = ''; f.rCpf = ''; f.rData = ''; f.rSexo = ''; f.rMae = ''; f.rPai = '';
+      pp.cidade = CERT_CIDADE; f.cartorio = CERT_CIDADE;
+    } else if (form === 'COMPAR') {
+      f.inicio = d.hora; f.fim = psiMais10(d.hora);
       f.motivoC = 'realizar o cadastro único';
-    } else if (o.form === 'RG') {
-      f.motivo = f.motivo || 'OUTRO';
-      f.doc = f.doc || pp.cpf || '';
-    } else if (o.form === 'DMAE') {
-      f.vez = f.vez || '1'; f.consRef = 0; f.cons = psiMeses(0);
-    } else if (o.form === 'PROPAO') {
-      f.vez = f.vez || '1';
-    } else if (o.form === 'CAMPO') {
-      f.dataEnt = d.hoje;
-      f.entNome = f.entNome || d.assinatura.nome;
-      f.entCpf = f.entCpf || d.assinatura.cpf || '';
-      if (o.uni) f.mUni = true;
-      if (o.aver) f.mAver = true;
-    } else if (o.form === 'EXCFAM' || o.form === 'EXCPES') {
-      // O código familiar e o NIS podem ter vindo do último formulário: quando a pessoa
-      // ainda não tem, o que veio fica (não apaga).
-      f.codfam = pp.codfam || f.codfam || '';
-      f.nisRf = pp.nis || f.nisRf || '';
+    } else if (form === 'RG') {
+      f.motivo = 'OUTRO'; f.doc = '';
+    } else if (form === 'DMAE') {
+      f.vez = '1'; f.consRef = 0; f.cons = psiMeses(0);
+    } else if (form === 'PROPAO') {
+      f.vez = '1';
+    } else if (form === 'CAMPO') {
+      f.dataEnt = d.hoje; f.entNome = ass.nome; f.entCpf = ass.cpf;
+    } else if (form === 'EXCFAM' || form === 'EXCPES') {
       f.dataExc = d.hoje;
-      if (o.desc) f.obs = o.desc;
     }
-
-    // ---- composição familiar ----
-    const comp = d.comp ? {
-      membros: d.comp.membros || [],
-      moradia: d.comp.moradia || {},
-      beneficios: d.comp.beneficios || [],
-      benOutro: d.comp.benOutro || ''
-    } : {
-      membros: def.comp ? [{ nome: pp.nome, parent: 'RF' }] : [],
-      moradia: {}, beneficios: [], benOutro: ''
-    };
 
     P = {
-      o: o, form: o.form, def: def, p: pp, f: f, d: d, comp: comp,
-      compInfo: d.comp && (d.comp_em || d.comp_por) ? { em: d.comp_em || '', por: d.comp_por || '' } : null,
-      aver: aver, par: null, rnAuto: undefined,
-      salvoId: null, salvoJson: null, erroLogado: false
+      form: form, def: def, p: pp, f: f, d: d,
+      comp: { membros: def.comp ? [{ nome: '', parent: 'RF' }] : [], moradia: {}, beneficios: [], benOutro: '' },
+      aver: false, rnAuto: form === 'CERT' ? '' : undefined, rfAuto: '', sujo: false
     };
-    if (o.form === 'CERT' && !d.ultimo) P.rnAuto = f.rNome; // certidão nova: o nome acompanha o cônjuge/tipo
-    P.chave = o.form + '|' + (cpfDig(pp.cpf).length === 11 ? cpfDig(pp.cpf) : nrm(pp.nome)) + '|' + (o.atendimento_id || '');
-
-    // Editar um formulário já gerado (Histórico → Editar): os campos do formulário antigo
-    // TROCAM os deste (não mesclam — um campo vazio no antigo não pode herdar o valor do
-    // último formulário). Gerar de novo cria um formulário NOVO; o antigo fica na lista.
-    if (o.editar) {
-      P.f = Object.assign({}, o.editar.f || {});
-      if (o.editar.p) P.p = Object.assign({}, P.p, o.editar.p);
-      if (o.editar.comp) P.comp = Object.assign({ membros: [], moradia: {}, beneficios: [], benOutro: '' }, o.editar.comp);
-      P.rnAuto = undefined;
-      P.edit = 1;
-      // Certidão de familiar: os dados do familiar JÁ são os do formulário antigo.
-      // Sem esta marca, o certFamSync acharia que o "familiar" acabou de ser marcado e apagaria tudo.
-      P.famLimpo = !!P.f.familiar;
-    }
-
-    // Desenha primeiro (se a pergunta do rascunho for fechada com Esc, o formulário já está
-    // na tela e utilizável) e só então procura o rascunho dos últimos 3 dias.
+    ouve(el);
     psiDesenha();
-
-    // Editando: é uma escolha explícita, não pergunta do rascunho.
-    if (o.editar) {
-      App.aviso('Formulário de ' + (o.editar.em || '') + ' carregado: ajuste o que precisar e gere de novo.', 'ok');
-      return;
-    }
-
-    const rc = await BD.rpc('rascunho_ler', { p_chave: P.chave }).catch(() => null);
-    if (rc && rc.dados && P) {
-      const continuar = await App.confirmar('Há um formulário em andamento salvo em ' + rc.em + '. Continuar de onde parou?', 'Continuar');
-      if (!P) return;
-      if (continuar) {
-        if (rc.dados.p) P.p = Object.assign({}, rc.dados.p);
-        if (rc.dados.f) P.f = Object.assign({}, rc.dados.f);
-        if (rc.dados.comp) P.comp = Object.assign({ membros: [], moradia: {}, beneficios: [], benOutro: '' }, rc.dados.comp);
-        P.rnAuto = undefined;
-        P.famLimpo = !!P.f.familiar; // o rascunho já tem os dados do familiar (não apagar)
-        // Rascunho antigo da Consulta Unipessoal pode ter moradores de uma Averiguação:
-        // na Unipessoal (mora sozinho) eles não vão para o papel.
-        if (P.form === 'UNICONS' && !P.aver) {
-          for (let k = 2; k <= 6; k++) { delete P.f['m' + k + 'nome']; delete P.f['m' + k + 'nasc']; delete P.f['m' + k + 'par']; delete P.f['m' + k + 'cpf']; }
-        }
-        // A Observação da Consulta e a Descrição são a mesma coisa: se o rascunho tem
-        // observação, ela volta para a descrição do atendimento (sem apagar a descrição
-        // quando o rascunho não tinha nenhuma).
-        if (P.form === 'CONSULTA' && P.o.aoDescricao && eloOn()) {
-          const ob = T(P.f.obs);
-          if (ob) P.o.aoDescricao(ob);
-          else P.f.obs = T(P.o.desc);
-        }
-        P.salvoJson = JSON.stringify({ p: P.p, f: P.f, comp: P.comp });
-        psiDesenha();
-      } else {
-        BD.rpc('rascunho_apagar', { p_chave: P.chave }).catch(() => { });
-      }
-    }
+    window.scrollTo(0, 0);
   }
 
   // =====================================================================================
@@ -990,31 +710,35 @@ const Form = (() => {
   // =====================================================================================
   function psiDesenha() {
     if (!P || !J.el) return;
+    P.aver = P.form === 'UNICONS' && !!P.f.averig;
     certNomeSync(P);
     const D = P.def;
     const corpo = PSI_LAY[D.lay](P).map(it => it[0] === 't' ? '<div class="ftit">' + e(it[1]) + '</div>'
       : it[0] === 'n' ? '<p class="sub" style="margin:2px 0 8px">' + it[1] + '</p>'
         : it[0] === 'b' ? psiBloco(it[1]) : psiLinha(it[1])).join('');
-    const fonte = P.d.pessoa
-      ? 'Dados da base.'
-      : 'Pessoa sem dados na base: o que você preencher fica guardado para a próxima vez.';
+    const semAss = !P.d.assinatura.texto
+      ? '<p class="pr aviso-amarelo">Quem assina ainda não foi preenchido. Abra <b>⚙ Configurações</b> para colocar nome, função e registro (sem isso, esses espaços saem em branco).</p>' : '';
 
-    J.el.innerHTML = '<span id="psiOn" hidden></span>' +
+    J.el.innerHTML =
       '<div class="row"><h2 style="margin:0;flex:1">' + e(D.t) + '</h2>' +
-      '<button type="button" class="sec sm" id="dpBt" title="Cole a linha da pessoa (código familiar, NIS, CPF, nome, nascimento, mãe, cidade) ou o quadro Dados da família (endereço, contato, renda, data de atualização). Pode colar um e depois o outro.">📋 Colar do DATAPREV</button>' +
-      '<button type="button" class="ghost" id="fecharX" title="Fechar">✕</button></div>' +
+      '<button type="button" class="sec sm" id="dpBt" title="Cole a linha da pessoa (código familiar, NIS, CPF, nome, nascimento, mãe, cidade) ou o quadro Dados da família (endereço, contato, renda, data de atualização). Pode colar um e depois o outro.">📋 Colar do DATAPREV</button></div>' +
       '<div id="dpBox" class="pr hide"><div class="sub" id="dpQual" style="margin-bottom:4px"></div>' +
       '<textarea id="dpTxt" rows="4" placeholder="Cole aqui (Ctrl+V) o texto do DATAPREV"></textarea>' +
-      '<div class="row" style="margin-top:6px"><button type="button" class="ok sm" id="dpPreencher">Preencher</button><small class="sub" id="dpRes"></small></div></div>' +
-      '<p class="sub">' + e(fonte) + (P.d.ultimo && !P.edit ? ' Campos do último formulário (' + e(P.d.ultimo.em) + ') já preenchidos.' : '') + '</p>' +
+      '<div class="row" style="margin-top:6px"><button type="button" class="ok sm" id="dpPreencher">Preencher</button><small class="sub" id="dpRes"></small><a class="sub" href="guia-dataprev.html" target="_blank" rel="noopener" style="margin-left:auto">Como usar?</a></div></div>' +
+      semAss +
+      '<p class="pr dica">💡 Ainda não usa o <b>📋 Colar do DATAPREV</b>? Pergunte a quem indicou o gerador como funciona: ele preenche vários campos de uma vez e deixa o preenchimento bem mais rápido. <a href="guia-dataprev.html" target="_blank" rel="noopener">Veja o guia rápido</a>.</p>' +
+      '<p class="sub">Preencha à mão o que precisar. Campo vazio sai em branco no papel, para completar à caneta. Nada do que você digitar aqui é salvo.</p>' +
+      '<table class="ftab"><tr><td style="width:25%">' + psiCampo('d.hoje') + '</td><td></td></tr></table>' +
       corpo +
-      '<div class="acs"><button type="button" class="ok" id="bGerar">' +
-      (P.salvoId ? '🖨 Tentar o PDF de novo' : '🖨 Gerar formulário') + '</button>' +
-      '<button type="button" class="sec" id="bCanc">Cancelar</button></div>';
+      '<div class="acs"><button type="button" class="ok" id="bGerar">🖨 Gerar formulário</button>' +
+      '<button type="button" class="sec" id="bBranco" title="O modelo com todos os campos em branco, para preencher à caneta">Folha em branco</button>' +
+      '<button type="button" class="sec" id="bLimpar">Limpar tudo</button>' +
+      '<button type="button" class="lnk" id="bVoltar">← Outros formulários</button></div>';
 
-    $('#fecharX').onclick = fecharComRascunho;
-    $('#bCanc').onclick = fecharComRascunho;
-    $('#bGerar').onclick = P.salvoId ? tentarPdf : gerar;
+    $('#bGerar').onclick = gerar;
+    $('#bBranco').onclick = emBranco;
+    $('#bLimpar').onclick = () => { if (!P.sujo || confirm('Apagar tudo o que foi digitado neste formulário?')) abrir(P.form, J.el); };
+    $('#bVoltar').onclick = () => Tela.voltar();
     $('#dpBt').onclick = dpAbre;
     $('#dpPreencher').onclick = psiDataprev;
     $('#dpTxt').addEventListener('paste', () => setTimeout(psiDataprev, 0));
@@ -1022,26 +746,14 @@ const Form = (() => {
     // selects que mudam o resto do formulário (situação, SIBEC, tipo, "Outro"…)
     J.el.querySelectorAll('[data-redraw]').forEach(x => x.addEventListener('change', () => { psiColeta(); certCadSync(P); psiDesenha(); }));
 
-    // composição familiar: ＋ membro, ✕ remover, Aproveitar, Apagar e começar de novo
+    // composição familiar: ＋ membro, ✕ remover
     const add = $('[data-comp-add]'); if (add) add.onclick = () => psiMembro(-1);
     J.el.querySelectorAll('[data-comp-membro]').forEach(b => b.onclick = () => psiMembro(Number(b.dataset.compMembro)));
-    const apr = $('[data-comp-aproveitar]'); if (apr) apr.onclick = () => { P.compInfo = null; psiColeta(); psiDesenha(); };
-    const apg = $('[data-comp-apagar]'); if (apg) apg.onclick = psiApagaComp;
 
     // DMAE: trocar o mês mais recente
     const cr = $('[data-consref]'); if (cr) cr.addEventListener('change', () => psiConsRef(Number(cr.value)));
 
-    // Consulta aberta de dentro do atendimento: Observação ↔ Descrição (sempre ligadas)
-    const ob = $('[data-b="f.obs"]');
-    if (ob && P.form === 'CONSULTA' && P.o.aoDescricao && eloOn()) ob.addEventListener('input', () => { if (P) P.o.aoDescricao(ob.value); });
-
-    // Certidão: CPF do familiar / cônjuge busca os dados na base; o cônjuge completa o NOME.
-    if (P.form === 'CERT') {
-      ['f.rCpf', 'f.cpfDela', 'f.cpfDele'].forEach(k => {
-        const x = $('[data-b="' + k + '"]');
-        if (x) x.addEventListener('input', () => certCpfBusca(k, x));
-      });
-    }
+    // Certidão: o cônjuge completa o NOME do registro
     const cj = $('[data-b="p.conjuge"]');
     if (cj) cj.addEventListener('input', () => {
       psiColeta(); certNomeSync(P);
@@ -1050,309 +762,97 @@ const Form = (() => {
 
     // A renda e os critérios aparecem já na abertura (quem tem composição)
     if (D.comp) psiTotais();
-    // DSF: os pareceres anteriores. Busca no banco UMA vez (ao abrir, como no sistema atual);
-    // nos redesenhos (＋ Membro, DATAPREV…) só mostra de novo o que já veio. Antes buscava a
-    // cada redesenho: chamadas à toa e a lista piscando.
-    if (D.par) { if (P.par) mostraPareceres(); else carregaPareceres(); }
   }
 
-  /** O ouvinte único da janela: máscaras, "pula campo", totais e o salvamento do rascunho. */
+  /** O ouvinte único da área: máscaras, "pula campo", totais. Só liga uma vez por elemento. */
   function ouve(el) {
+    if (el.dataset.ouvindo) return;
+    el.dataset.ouvindo = '1';
     el.addEventListener('input', ev => {
       const t = ev.target;
-      if (t && t.dataset) {
-        if (t.dataset.mask === 'cpf') t.value = maskCpf(t.value);
-        else if (t.dataset.mask === 'tel') t.value = maskTel(t.value);
-        else if (t.dataset.mask === 'dt') t.value = maskData(t.value);
-        else if (t.dataset.mask === 'rs') t.value = (t.dataset.b === 'c.moradia.valor' && !/\d/.test(t.value)) ? '' : maskRS(t.value);
-        // campo de tamanho fixo completo → o cursor pula para o próximo (CPF, data, celular)
-        if (t.dataset.pula) {
-          const mx = +t.getAttribute('maxlength');
-          if (mx && t.value.length >= mx) {
-            const cs = [...el.querySelectorAll('input,select,textarea')]
-              .filter(x => !x.disabled && x.type !== 'hidden' && x.offsetParent !== null);
-            const i = cs.indexOf(t);
-            if (i >= 0 && cs[i + 1]) setTimeout(() => { cs[i + 1].focus(); if (cs[i + 1].select && cs[i + 1].tagName === 'INPUT') cs[i + 1].select(); }, 0);
-          }
+      if (!P || !t || !t.dataset) return;
+      if (t.id !== 'dpTxt') P.sujo = true;
+      if (t.dataset.mask === 'cpf') t.value = maskCpf(t.value);
+      else if (t.dataset.mask === 'tel') t.value = maskTel(t.value);
+      else if (t.dataset.mask === 'dt') t.value = maskData(t.value);
+      else if (t.dataset.mask === 'rs') t.value = (t.dataset.b === 'c.moradia.valor' && !/\d/.test(t.value)) ? '' : maskRS(t.value);
+      // campo de tamanho fixo completo → o cursor pula para o próximo (CPF, data, celular)
+      if (t.dataset.pula) {
+        const mx = +t.getAttribute('maxlength');
+        if (mx && t.value.length >= mx) {
+          const cs = [...el.querySelectorAll('input,select,textarea')]
+            .filter(x => !x.disabled && x.type !== 'hidden' && x.offsetParent !== null);
+          const i = cs.indexOf(t);
+          if (i >= 0 && cs[i + 1]) setTimeout(() => { cs[i + 1].focus(); if (cs[i + 1].select && cs[i + 1].tagName === 'INPUT') cs[i + 1].select(); }, 0);
         }
-        // renda/idade/ocupação: recalcula os totais e os critérios (depois da máscara)
-        if (t.dataset.total) psiTotais();
       }
-      rascPendente();
+      // o nome da pessoa vai junto para a 1ª linha da composição (o RF), enquanto ninguém mexer nela
+      if (t.dataset.b === 'p.nome') {
+        const rf = el.querySelector('[data-b="c.membros.0.nome"]');
+        if (rf && (rf.value === P.rfAuto || !rf.value)) { rf.value = t.value; P.rfAuto = t.value; psiTotais(); }
+      }
+      // renda/idade/ocupação: recalcula os totais e os critérios (depois da máscara)
+      if (t.dataset.total || /^c\.membros\.\d+\.nome$/.test(t.dataset.b || '')) psiTotais();
     });
-    el.addEventListener('change', () => rascPendente());
   }
 
   // =====================================================================================
   // Gerar
   // =====================================================================================
-  /**
-   * A trava do "Gerar". Ficou tão rápido que dava para clicar de novo antes de terminar e
-   * criar vários formulários iguais. Enquanto gera:
-   *   • o botão fica cinza, com a rodinha e "Gerando…"; Cancelar e ✕ também travam;
-   *   • um segundo clique é ignorado (a marca fica no próprio P, ou seja, por formulário);
-   *   • trava de tempo: se algo ficar preso (rede caiu sem resposta), solta sozinha em 90 s
-   *     para a pessoa não ficar presa na janela.
-   */
-  const GERAR_TRAVA_MS = 90000;
-  function travaGerar(P0, sim) {
-    if (sim) {
-      P0.gerando = Date.now();
-      clearTimeout(P0.gerandoT);
-      P0.gerandoT = setTimeout(() => travaGerar(P0, false), GERAR_TRAVA_MS);
-    } else {
-      P0.gerando = 0;
-      clearTimeout(P0.gerandoT);
-    }
-    if (P0 !== P || !J.el) return; // a janela já fechou (deu certo): nada para desenhar
-    const b = $('#bGerar');
-    if (b) {
-      if (sim) b.dataset.txt = b.textContent;
-      b.disabled = !!sim;
-      b.innerHTML = sim ? '<span class="spin"></span>Gerando… (aguarde)' : App.esc(b.dataset.txt || b.textContent);
-    }
-    ['#bCanc', '#fecharX'].forEach(s => { const x = $(s); if (x) x.disabled = !!sim; });
-  }
-  // Ainda está gerando? (a trava de tempo também conta: depois de 90 s, libera)
-  const gerandoAgora = P0 => !!(P0 && P0.gerando && Date.now() - P0.gerando < GERAR_TRAVA_MS);
-
-  async function gerar() {
-    if (!P || gerandoAgora(P)) return;
+  /** Monta { chave, dados, nomeArq } a partir do que está na tela. */
+  function preparar() {
     psiColeta();
     certNomeSync(P);
-    if (T(P.p.nome).length < 2) return App.aviso('Informe o nome.', 'err');
     const P0 = P;
     if (P0.form === 'CERT') certGuardaPais(P0);
-    // Exclusões: o código familiar / NIS digitados no formulário servem para vários outros
-    // (Consulta, Desligamento, Transferência, Campo). Guarda na pessoa, sem sobrescrever
-    // o que ela já tem.
-    if (P0.form === 'EXCFAM' || P0.form === 'EXCPES') {
-      const cf = T(P0.f.codfam), nf = T(P0.f.nisRf);
-      if (cf && !T(P0.p.codfam)) P0.p.codfam = cf;
-      if (nf && !T(P0.p.nis)) P0.p.nis = nf;
-    }
-    travaGerar(P0, true);
-    const dados = {
-      form: P0.form,
-      pessoa: P0.p,
-      f: P0.f,
-      atendimento_id: P0.o.atendimento_id || null,
-      demanda: P0.o.demanda || null
+    const f = JSON.parse(JSON.stringify(P0.f));
+    // Unipessoal (mora sozinho): moradores 2 a 6 não vão para o papel
+    if (P0.form === 'UNICONS' && !P0.aver) for (let k = 2; k <= 6; k++) ['nome', 'nasc', 'par', 'cpf'].forEach(c => delete f['m' + k + c]);
+    const ctx = {
+      form: P0.form, p: P0.p, comp: P0.comp, f: f,
+      ass: P0.d.assinatura, hoje: T(P0.d.hoje), cras: T(Unidade.atual().nome), crit: P0.d.criterios
     };
-    if (P0.def.comp) dados.comp = P0.comp;
-    if (P0.form === 'CERT') dados.outros = certOutros(P0);
-
-    App.ocupado(true);
-    try {
-      let r1;
-      try {
-        r1 = await BD.rpc('formulario_salvar', { p: dados });
-      } catch (err) {
-        return App.aviso('Não consegui salvar o formulário: ' + (err && err.message || err), 'err');
-      }
-      P0.salvoId = r1 && r1.id;
-      if (!P0.salvoId) return App.aviso('O formulário não foi gravado. Tente de novo.', 'err');
-      await geraSoPdf(P0);
-    } finally {
-      App.ocupado(false);
-      travaGerar(P0, false);
-    }
+    if (ctx.form === 'CERT') PsiDados.certFil(ctx.f);
+    const chave = PsiDados.modeloChave(ctx.form, ctx.f);
+    const dados = PsiDados.dados(ctx);
+    const nomeArq = [T(P0.p.nome || P0.f.pNome || P0.f.codfam).toUpperCase(), PsiDados.nomes[chave] || chave, carimbo()].filter(Boolean).join(' - ');
+    return { chave, dados, nomeArq, titulo: P0.def.t };
   }
 
-  async function tentarPdf() {
-    if (!P || !P.salvoId || gerandoAgora(P)) return;
-    const P0 = P;
-    travaGerar(P0, true);
-    App.ocupado(true);
-    try { await geraSoPdf(P0); } finally { App.ocupado(false); travaGerar(P0, false); }
-  }
-
-  async function geraSoPdf(P0) {
-    let r2 = null, rapido = null;
-    // Modo rápido (Minha área): monta o formulário em HTML aqui mesmo, sem o Google (js/form-rapido.js).
-    // Se der qualquer erro, avisa e segue no modo normal: o formulário nunca fica sem sair.
-    if (typeof FormRapido !== 'undefined' && FormRapido.usar(P0.form)) {
-      try { rapido = await FormRapido.preparar(P0); }
-      catch (err) {
-        App.logErro('form-rapido:preparar', P0.form + ': ' + (err && err.message || err));
-        App.aviso('O modo rápido não conseguiu montar este formulário. Gerando no modo normal…', 'err');
-      }
-    }
-    if (!rapido) try {
-      r2 = await BD.ajudante('formGerar', { id: P0.salvoId });
-    } catch (err) {
-      // O formulário JÁ está salvo: mostra o aviso e deixa repetir só o PDF (mesmo id).
-      const b = J.el && $('#bGerar');
-      // dataset.txt = o texto que a trava devolve ao botão quando soltar.
-      if (b) { b.textContent = b.dataset.txt = '🖨 Tentar o PDF de novo'; b.onclick = tentarPdf; }
-      return App.aviso('O formulário ficou salvo, mas o PDF não saiu: ' + (err && err.message || err), 'err');
-    }
-
-    // Deu certo: o rascunho não serve mais.
-    rascPendente.cancelar();
-    try { await BD.rpc('rascunho_apagar', { p_chave: P0.chave }); } catch (e) { }
-
-    const res = {
-      id: P0.salvoId, p: P0.p, f: P0.f, comp: P0.comp, form: P0.form,
-      nomeArq: (rapido ? rapido.nomeArq : r2.nomeArq) || '', titulo: P0.def.t
-    };
-    const o = P0.o, titulo = P0.def.t, id = P0.salvoId;
-    fecharJanela();
-    try { o.aoGerar(res); } catch (err) { App.logErro('formulario:aoGerar', err && err.message || err); }
-    if (rapido) {
-      // "Gerar no modo normal": o mesmo formulário (mesmo id) pelo Google, sem salvar de novo
-      FormRapido.mostrar(rapido, titulo, async () => {
-        const r = await App.tarefa(() => BD.ajudante('formGerar', { id: id }));
-        if (r) { mostrarPdf(r, titulo); if (r.aviso) App.aviso(r.aviso, 'ok'); }
-      });
+  function gerar() {
+    if (!P) return;
+    psiColeta();
+    // o nome só é exigido onde o formulário tem o campo (as exclusões não têm: o papel usa código e NIS)
+    if ($('[data-b="p.nome"]') && T(P.p.nome).length < 2) {
+      aviso('Informe o nome. Para imprimir o modelo vazio, use "Folha em branco".', 'err');
+      const n = $('[data-b="p.nome"]'); if (n) n.focus();
       return;
     }
-    mostrarPdf(r2, titulo);
-    if (r2 && r2.aviso) App.aviso(r2.aviso, 'ok');
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(T(P.d.hoje))) return aviso('A data do formulário precisa ser dd/mm/aaaa.', 'err');
+    Tela.mostrarFolhas(preparar());
   }
 
-  /**
-   * 07/12 (Irving): "ver de novo" e "Imprimir de novo" de um formulário JÁ SALVO, no modo que
-   * a pessoa escolheu na Minha área. Modo rápido: monta aqui (FormRapido.prepararSalvo); se
-   * não der (formulário antigo, sem modelo, erro), cai no normal sem perguntar.
-   * Modo normal: o ajudante refaz o PDF (como sempre). Erro sobe para quem chamou.
-   */
-  async function verDeNovo(id, titulo) {
-    titulo = titulo || 'Formulário';
-    const normal = async () => {
-      const r = await BD.ajudante('formGerar', { id: id });
-      if (r) { mostrarPdf(r, titulo); if (r.aviso) App.aviso(r.aviso, 'ok'); }
-      return r;
-    };
-    if (typeof FormRapido !== 'undefined' && FormRapido.ligado()) {
-      let rap = null;
-      try { rap = await FormRapido.prepararSalvo(id); }
-      catch (err) { App.logErro('form-rapido:reimprimir', String(id) + ': ' + (err && err.message || err)); rap = null; }
-      if (rap) {
-        FormRapido.mostrar(rap, titulo, () => App.tarefa(normal));
-        return true;
-      }
-    }
-    return normal();
+  /** O mesmo modelo com todos os campos vazios (cada campo mostra o traço do modelo). */
+  function emBranco() {
+    if (!P) return;
+    psiColeta();
+    const f = P.form === 'CERT' ? PsiDados.certFil(Object.assign({}, P.f)) : P.f;
+    const chave = PsiDados.modeloChave(P.form, f);
+    Tela.mostrarFolhas({ chave, dados: {}, nomeArq: (PsiDados.nomes[chave] || chave) + ' - em branco', titulo: P.def.t + ' (em branco)', branco: true });
   }
 
-  // =====================================================================================
-  // PDF na tela (PDF.js) — igual ao sistema atual
-  // =====================================================================================
-  let verUrl = null, verImgs = null, pdfjsP = null;
-
-  function u8Pdf(b64) {
-    const bin = atob(b64), u8 = new Uint8Array(bin.length);
-    for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
-    return u8;
+  /** "dd-MM-yyyy HH.mm" (o carimbo do nome do PDF). */
+  function carimbo() {
+    const p = {};
+    new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+      .formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+    return p.day + '-' + p.month + '-' + p.year + ' ' + p.hour + '.' + p.minute;
   }
 
-  function pdfjsCarrega() {
-    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-    if (pdfjsP) return pdfjsP;
-    const B = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-    return pdfjsP = new Promise((ok, erro) => {
-      const s = document.createElement('script');
-      s.src = B + 'pdf.min.js';
-      s.onload = () => {
-        if (!window.pdfjsLib) return erro(new Error('sem pdfjsLib'));
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = B + 'pdf.worker.min.js';
-        ok(window.pdfjsLib);
-      };
-      s.onerror = () => { pdfjsP = null; erro(new Error('PDF.js não carregou')); };
-      document.head.appendChild(s);
-    });
-  }
+  /** Tem coisa digitada? (para avisar antes de sair da página) */
+  const temDados = () => !!(P && P.sujo);
+  function fechar() { P = null; if (J.el) J.el.innerHTML = ''; }
 
-  /**
-   * Mostra o formulário gerado numa janela nova (o PDF volta em base64 do ajudante).
-   * O Chrome bloqueia o leitor de PDF dentro da página do Apps Script, por isso o PDF é
-   * desenhado página por página com o PDF.js; a impressão imprime essas imagens.
-   */
-  function mostrarPdf(r, titulo) {
-    if (!r || !r.pdf64) return App.aviso('O PDF não veio. Tente de novo.', 'err');
-    if (verUrl) { try { URL.revokeObjectURL(verUrl); } catch (e) { } verUrl = null; }
-    verImgs = null;
-
-    const j = App.janela('', true);
-    const u8 = u8Pdf(r.pdf64);
-    verUrl = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
-    const nome = String(r.nomeArq || titulo || 'formulario');
-
-    // 07/12: igual à janela do modo rápido: título na linha de cima, botões embaixo (não esmaga o título).
-    j.el.innerHTML = '<div class="verTopo"><h2 style="margin:0 0 8px">✔ ' + e(titulo || 'Formulário') + ' pronto</h2>' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
-      '<button type="button" class="ok" id="vImp"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> Imprimir</button>' +
-      '<a class="btnL" href="' + e(verUrl) + '" download="' + e(nome + '.pdf') + '"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Baixar</a>' +
-      '<button type="button" class="sec" id="vFechar">Fechar e seguir</button></div></div>' +
-      '<iframe id="verF" title="Formulário" style="width:100%;height:72vh;border:1px solid var(--bd,#e3e6ec);border-radius:12px;margin-top:10px;background:#fff"></iframe>';
-
-    j.el.querySelector('#vFechar').onclick = j.fechar;
-    j.el.querySelector('#vImp').onclick = () => psiImprimeVer(j);
-    psiPdfDesenha(j.el.querySelector('#verF'), u8, verUrl);
-  }
-
-  async function psiPdfDesenha(f, u8, src) {
-    const box = document.createElement('div');
-    box.id = 'verF'; box.className = 'pdfV';
-    box.innerHTML = '<p class="sub" style="color:#fff"><span class="spin"></span>Abrindo o PDF…</p>';
-    f.replaceWith(box);
-    try {
-      const lib = await pdfjsCarrega(), imgs = [];
-      box.innerHTML = '';
-      const doc = await lib.getDocument({ data: u8 }).promise;
-      for (let n = 1; n <= doc.numPages; n++) {
-        const pg = await doc.getPage(n), vp = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas');
-        cv.width = vp.width; cv.height = vp.height;
-        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-        if (!document.body.contains(box)) return; // fechou a janela no meio
-        imgs.push(cv.toDataURL('image/png'));
-        box.appendChild(cv);
-      }
-      verImgs = imgs;
-    } catch (err) {
-      // plano B: o leitor do próprio navegador (no Chrome, use Baixar)
-      if (!document.body.contains(box)) return;
-      const fr = document.createElement('iframe');
-      fr.id = 'verF'; fr.title = 'Formulário';
-      fr.style.cssText = 'width:100%;height:72vh;border:1px solid var(--bd,#e3e6ec);border-radius:12px;margin-top:10px;background:#fff';
-      fr.src = src;
-      box.replaceWith(fr);
-    }
-  }
-
-  /** imprimir: PDF desenhado = imprime as imagens das páginas num quadro escondido */
-  function psiImprimeVer(j) {
-    if (verImgs) {
-      let fr = document.getElementById('verPrint');
-      if (fr) fr.remove();
-      fr = document.createElement('iframe');
-      fr.id = 'verPrint';
-      fr.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px';
-      fr.onload = () => {
-        try { fr.contentWindow.focus(); fr.contentWindow.print(); }
-        catch (e) { App.aviso('Não consegui abrir a impressão: use o botão Baixar.', 'err'); }
-      };
-      fr.srcdoc = '<!doctype html><html><head><style>@page{size:A4;margin:0}html,body{margin:0}img{display:block;width:100%;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>' +
-        verImgs.map(u => '<img src="' + u + '">').join('') + '</body></html>';
-      document.body.appendChild(fr);
-      return;
-    }
-    const f = j.el.querySelector('#verF');
-    if (!f || f.tagName !== 'IFRAME') return App.aviso('O PDF ainda está abrindo. Espere um instante.', 'err');
-    try { f.contentWindow.focus(); f.contentWindow.print(); }
-    catch (e) { if (verUrl) window.open(verUrl, '_blank'); else App.aviso('Não consegui abrir a impressão: use o botão Baixar.', 'err'); }
-  }
-
-  // =====================================================================================
-  return {
-    abrir: abrir,
-    mostrarPdf: mostrarPdf,
-    verDeNovo: verDeNovo,
-    aberto: () => !!P,
-    consultaNaDesc: consultaNaDesc,
-    titulo: fm => (PSI_DEF[fm] ? PSI_DEF[fm].t : ''),
-    tipos: () => Object.keys(PSI_DEF),
-    certCadSync: certCadSync
-  };
+  const atual = () => (P ? P.form : '');
+  return { lista, abrir, fechar, temDados, atual, _teste: { dpLer, dpFam, maskCpf, maskRS } };
 })();
