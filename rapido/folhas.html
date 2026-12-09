@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Formulário</title>
+<link rel="stylesheet" href="estilo.css">
+<!-- Página das folhas do MODO RÁPIDO. A tela (js/form-rapido.js) abre esta página num quadro e
+     chama window.montar(chave, dados). Nada aqui lê o banco nem guarda dado de pessoa: os
+     valores chegam da tela, ficam só na memória e somem quando a janela fecha.
+     Os modelos (modelos/*.js) são os modelos da Prefeitura convertidos do Google Docs pelo
+     simulado-html/conversor/docx2html.py (sem dado de pessoa: podem ir para o GitHub). -->
+<style>
+  /* na janela da tela, o fundo cinza e as folhas com sombra (como o PDF); na impressão, só as folhas */
+  @media screen { body { background: #525659; } #livro { padding: 10px 0; } }
+  /* cópia usada para gerar o PDF (ver gerarPdf) */
+  body.paraPdf .folha { box-shadow: none; margin: 0; }
+  body.paraPdf .folha.branca::after { content: none; }
+</style>
+</head>
+<body>
+<div id="livro"></div>
+<script src="motor.js"></script>
+<script>
+  (function () {
+    'use strict';
+    function carregar(src) {
+      return new Promise((ok, erro) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = ok;
+        s.onerror = () => erro(new Error('Não achei o modelo ' + src + '.'));
+        document.head.appendChild(s);
+      });
+    }
+    // As fontes precisam estar carregadas ANTES de medir as folhas, senão a conta de
+    // "cabe / não cabe" sai errada e a folha transborda na impressão.
+    const fontes = document.fonts
+      ? Promise.all(['400 12pt Corben', '700 12pt Corben'].map(f => document.fonts.load(f))).catch(() => null)
+      : Promise.resolve();
+    /** Monta o formulário. chave = o modelo (ex.: DMAE, CERT_NASC_MAT); dados = {CAMPO: valor}.
+     *  Devolve { folhas, avisos }. */
+    window.montar = async function (chave, dados) {
+      if (!/^[A-Z_]+$/.test(String(chave || ''))) throw new Error('Modelo inválido.');
+      await fontes;
+      if (!(window.MODELOS || {})[chave]) await carregar('modelos/' + chave + '.js');
+      return window.montarFormulario(document.getElementById('livro'), chave, dados || {});
+    };
+    // 08/12 (Irving: "o salvar do modo rápido não tem como deixar pronto pra baixar"):
+    // gera o PDF aqui mesmo e devolve o arquivo pronto, sem a janela de impressão.
+    // As duas bibliotecas (html2canvas e jsPDF) ficam em libs/, dentro do próprio site, e só
+    // são carregadas quando alguém clica em Salvar: quem só imprime não baixa nada a mais.
+    // Cada folha vira uma imagem nítida (2x) numa página do mesmo tamanho da folha. O PDF fica
+    // igual ao que aparece na tela; só não dá para selecionar o texto dentro dele.
+    let libs = null;
+    function carregarLibs() {
+      if (!libs) {
+        libs = carregar('libs/html2canvas.min.js').then(() => carregar('libs/jspdf.umd.min.js'))
+          .catch(err => { libs = null; throw new Error('não consegui carregar o gerador de PDF'); });
+      }
+      return libs;
+    }
+    /** Devolve o PDF (Blob) das folhas montadas. aoAndar(n, total) mostra o progresso. */
+    window.gerarPdf = async function (aoAndar) {
+      await carregarLibs();
+      await fontes;
+      const folhas = Array.from(document.querySelectorAll('#livro .folha'));
+      if (!folhas.length) throw new Error('não há folhas montadas');
+      const PT = 72 / 96; // px da tela -> pt do PDF
+      let pdf = null;
+      for (let i = 0; i < folhas.length; i++) {
+        if (aoAndar) aoAndar(i + 1, folhas.length);
+        const fl = folhas[i];
+        const w = fl.offsetWidth * PT, h = fl.offsetHeight * PT;
+        const cv = await window.html2canvas(fl, {
+          scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true,
+          // na cópia que vira imagem: sem sombra e sem o aviso "folha em branco (verso)",
+          // como na impressão (a folha em branco continua no PDF para a frente e verso baterem)
+          onclone: doc => doc.body.classList.add('paraPdf')
+        });
+        const img = cv.toDataURL('image/jpeg', 0.92);
+        // a página do PDF é sempre A4, como na impressão: folha menor (ex.: DMAE) fica no alto
+        // da página com sobra branca embaixo; folha maior é reduzida até caber
+        if (!pdf) pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'p', compress: true });
+        else pdf.addPage('a4', 'p');
+        const A4W = pdf.internal.pageSize.getWidth(), A4H = pdf.internal.pageSize.getHeight();
+        const k = Math.min(1, A4W / w, A4H / h);
+        pdf.addImage(img, 'JPEG', (A4W - w * k) / 2, 0, w * k, h * k, undefined, 'FAST');
+      }
+      pdf.setProperties({ title: document.title, creator: 'CRAS Jardim Brasília · modo rápido' });
+      return pdf.output('blob');
+    };
+    window.PRONTA = true;
+  })();
+</script>
+</body>
+</html>

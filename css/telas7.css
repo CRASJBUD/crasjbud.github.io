@@ -1,0 +1,18 @@
+/* =====================================================================================
+   telas7.css — PARTE 7: a aba Acompanhamento (os botões embaixo dela) e o FPGB.
+   Copiado do CSS de hoje (aparencia/estilo-atual.css: .subnav e .fsec).
+   ===================================================================================== */
+.subnav{justify-content:center}   /* botões de Acompanhamento: FPGB · Unipessoal · … */
+.fsec{border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin:10px 0}
+.fsec>b{display:block;margin-bottom:6px}
+/* CI: o selo amarelo "⚠ já na CI …" (o .tg.tri do CSS de hoje) */
+.tg.tri{background:#fff3cd;color:#8a6100}
+/* CI: a lista de nomes de cada bloco (07/12, "melhorar a rolagem dos nomes").
+   Mais alta, sem passar a rolagem para a página no fim (overscroll-behavior), listrada e com
+   destaque ao passar o mouse; o filtro fica logo acima. */
+.ciNomes{max-height:55vh;overscroll-behavior:contain;scroll-behavior:smooth;padding:4px}
+.ciNomes .ciLinha{padding:4px 6px;border-radius:8px;align-items:center}
+.ciNomes .ciLinha:nth-child(even){background:#f7f8fa}
+.ciNomes .ciLinha:hover{background:var(--soft)}
+.ciNomes .ciLinha.rep{background:#fff8e1}
+.ciFiltro{margin:8px 0 0;max-width:360px}

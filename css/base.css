@@ -1,0 +1,212 @@
+/* =====================================================================================
+   base.css — aparência do sistema novo. Tirado do estilo de hoje (NOVO-SISTEMA/aparencia/estilo-atual.css):
+   mesmas cores, mesmos cantos arredondados, mesmos botões. Cada tela nova acrescenta o próprio CSS
+   num arquivo separado; aqui fica só o que todas usam.
+   ===================================================================================== */
+
+/* Cores do tema claro (padrão). Os outros temas (temas.css) só trocam estas variáveis. */
+:root{--bg:#f5f5f7;--card:#fff;--tx:#1d1d1f;--mut:#86868b;--pri:#4f8fe6;--pri2:#2f6fc7;--soft:#eef4fd;--bd:#e6e8ee;--ok:#3aa76d;--err:#d64545;--inp:#f3f4f7;--nav:#eef0f4;--sh:0 1px 2px rgba(0,0,0,.04),0 6px 22px rgba(30,40,70,.06)}
+
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased}
+.hide{display:none!important}
+h2{margin:0 0 10px;font-size:21px;font-weight:700;letter-spacing:-.01em}
+h3{margin:14px 0 8px;font-size:16px;font-weight:700}
+.mut{color:var(--mut)}
+
+/* Cabeçalho (depois do login): logo + título à esquerda, botões e conta à direita */
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 20px;background:rgba(255,255,255,.78);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header b{font-size:18px}header small{color:var(--mut);display:block}
+.cmTopo{--w:55px;margin-right:10px;vertical-align:middle}
+.hdr-r{display:flex;align-items:center;gap:8px;position:relative}
+.hbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:12px;background:#eef0f4;color:var(--pri2);font-weight:600}
+.hbtn:hover{background:#e3e7ee}
+.ico{width:18px;height:18px;flex:none;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#bConta{gap:6px;padding:3px 8px 3px 6px;min-height:36px;text-align:left;line-height:1.1;font-size:13.5px}
+#bConta small{display:block;font-size:11.5px;color:var(--mut);font-weight:600}
+#bConta .ico.u{width:26px;height:26px;padding:4px;border-radius:50%;background:var(--soft)}
+/* menu da conta (abre embaixo do botão) */
+.menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,60,.18);min-width:250px;padding:6px;z-index:30}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;background:none;color:var(--tx);min-height:42px;padding:8px 12px;font-weight:550;border-radius:10px;text-align:left}
+.menu button:hover{background:var(--soft)}
+.menu hr{border:0;border-top:1px solid var(--bd);margin:4px 0}
+.menu .ico{color:var(--pri2)}
+/* flex-wrap: o rótulo "Tema" ocupa a linha inteira e a barrinha vai embaixo (como hoje) */
+#bTema{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:6px 12px}
+#bTema .temaRot{width:100%;margin-bottom:2px;color:var(--mut);font-size:14px}
+/* 05/12: 5 colunas iguais e fixas. Antes era flex "auto": o escolhido ficava com borda mais grossa
+   e negrito, crescia e o "Descanso" descia para a linha de baixo. Agora o escolhido ganha um
+   contorno por dentro (box-shadow inset) e fundo suave, sem mudar a largura. */
+/* 06/12: com 5 colunas IGUAIS de ~40 px, o "Descanso" (~54 px) era cortado. Agora cada coluna
+   tem a largura do próprio nome (auto) e o menu da conta, só ele, fica um pouco mais largo
+   para os 5 caberem numa linha. O contorno por dentro do escolhido continua sem mudar a largura. */
+.menu:has(#bTema){min-width:290px}
+/* 07/12: 6 temas (entrou o Noite): 3 por linha, em duas linhas. */
+.temaBar{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%}
+.menu .temaBar button{width:100%;min-width:0;min-height:30px;padding:3px 4px;justify-content:center;background:none;color:var(--tx);border:1.5px solid var(--tc);border-radius:8px;font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu .temaBar button.on{box-shadow:inset 0 0 0 1.5px var(--tc);background:var(--soft)}
+
+/* Botões (iguais aos de hoje) */
+button{font:inherit;font-weight:600;min-height:46px;padding:9px 18px;border:0;border-radius:12px;background:var(--pri);color:#fff;cursor:pointer;transition:background .15s,transform .05s}
+button:hover{background:var(--pri2)}button:active{transform:scale(.985)}button:disabled{opacity:.45;cursor:not-allowed}
+button.sec{background:var(--nav);color:var(--pri2)}button.sec:hover{background:#e3e7ee}
+button.ok{background:var(--ok)}button.ok:hover{background:#2f9060}
+button.sm{min-height:38px;padding:4px 13px;font-size:15px}
+button.lnk{background:none;color:var(--mut);min-height:36px;font-weight:500}button.lnk:hover{background:none;color:var(--pri2);text-decoration:underline}
+button.dang{background:var(--err)}button.dang:hover{background:#b93636}
+
+/* Campos */
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid transparent;border-radius:12px;background:var(--inp);color:var(--tx);margin:4px 0 10px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 4px rgba(79,143,230,.2);background:#fff}
+label{font-weight:600;color:#55585f;font-size:14.5px}
+select.peq{width:auto;margin:0;padding:7px 10px;font-size:15px}
+
+/* Cartão */
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:var(--sh)}
+
+/* Mensagens */
+.msg{border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:15px}
+.msg.err{background:#fdecec;color:#a52a2a}
+.msg.ok{background:#e8f6ee;color:#23774b}
+.msg.info{background:var(--soft);color:var(--pri2)}
+.msg.am{background:#fff3cd;color:#6b4e00;border:1px solid #f2c200;font-weight:600}
+
+/* ===== Tela de login ===== */
+#telaLogin{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.caixaLogin{width:100%;max-width:400px}
+.caixaLogin .card{padding:28px 26px}
+.caixaLogin .marcaLogin{display:flex;justify-content:center;margin:0 0 18px}
+.caixaLogin button.cheio{width:100%;margin-top:4px}
+.caixaLogin .rodape{display:flex;justify-content:center;margin-top:6px}
+.caixaLogin .versao{text-align:center;font-size:12px;color:var(--mut);margin-top:10px}
+.senhaLinha{position:relative}
+.senhaLinha input{padding-right:52px}
+.senhaLinha .ver{position:absolute;right:6px;top:10px;min-height:32px;padding:2px 10px;font-size:14px;background:none;color:var(--pri2);display:flex;align-items:center}
+.senhaLinha .ver .ico{width:20px;height:20px;vertical-align:0}
+.senhaLinha .ver:hover{background:var(--soft)}
+
+/* ===== Contorno da área principal (igual ao de hoje: coluna única, até 1150px) =====
+   A tira da fila (66px) ocupa a esquerda: o main ganha 80px de respiro a partir de 601px.
+   Com a fila FIXA (expandida), o bloco anda para a direita para não ficar embaixo dela. */
+main{max-width:1150px;margin:0 auto;padding:16px;min-width:0;transition:margin-left .25s cubic-bezier(.2,.8,.2,1),max-width .25s}
+@media(min-width:601px){main{padding-left:80px}}
+@media(min-width:981px){body.filaFixa main{--ml:max(calc((100vw - 1150px) / 2),340px);margin-left:var(--ml);margin-right:0;max-width:min(1150px,calc(100vw - var(--ml) - 12px))}}
+
+/* ===== Barra de abas (igual à de hoje) ===== */
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;background:var(--nav);padding:4px;border-radius:14px;position:sticky;top:calc(var(--hh,60px) + 4px);z-index:4}
+.nav button{flex:1 1 auto;min-width:0;padding-left:10px;padding-right:10px;white-space:nowrap;background:transparent;color:var(--tx);opacity:.8;min-height:40px}
+/* 07/12: a barra de abas usa as cores do tema (antes: cinza e branco fixos). */
+.nav button:hover{background:var(--bd)}.nav button.on{background:var(--card);color:var(--tx);opacity:1;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+/* A faixa da Minha área e de Configurações (app.js, faixa): os nomes podem quebrar em 2 linhas. */
+.faixaG{max-width:820px}.faixaG button{white-space:normal;line-height:1.15;padding:4px 8px}
+html.t-latte .nav,html.t-descanso .nav{background:var(--nav)}
+/* faixa amarela "você tem um atendimento aberto" (igual à de hoje): fica presa logo abaixo das abas */
+/* 08/12 (Irving: "transparência na linha de atendendo tipo uma lente, os conteúdos misturam"):
+   a faixa fica quase opaca e DESFOCA o que passa por trás (backdrop-filter), como uma lente
+   fosca: o texto dela fica sempre legível, e o de trás vira só um borrão. */
+#meuAb{background:rgba(255,244,201,.86);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);border:1px solid #ecd27a;border-radius:14px;padding:8px 12px;margin-bottom:12px;font-size:14.5px;position:sticky;top:calc(var(--hh,60px) + var(--nh,0px) + 8px);z-index:4;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+
+/* ===== Janela (modal), aviso (toast), selos, grades — iguais aos de hoje ===== */
+.modal{position:fixed;inset:0;background:rgba(20,25,40,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{background:var(--card);border-radius:22px;padding:22px;max-width:520px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.mbox.lg{max-width:860px}
+.aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:95;max-width:92vw;padding:12px 22px;border-radius:16px;color:#fff;font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.aviso.ok{background:#2f9060}.aviso.err{background:#c24040}
+.tg{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12.5px;font-weight:600;background:#eef0f4;color:#4b4f58;margin:0 3px 3px 0}
+.tg.az{background:var(--soft);color:var(--pri2)}.tg.vd{background:#e2f4ec;color:#1f7a55}.tg.am{background:#fff3cd;color:#8a6100}.tg.vm{background:#fdecec;color:#a52a2a}.tg.ro{background:#f1e8fa;color:#6a3a96}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.g2 .s2{grid-column:1/-1}
+@media(max-width:760px){.g2{grid-template-columns:1fr}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.fim{justify-content:flex-end;margin-top:12px}.row .cresce{flex:1;min-width:160px}
+label.cb{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--tx);margin:8px 0;cursor:pointer}
+label.cb input{width:auto;margin:0}
+.dica{font-size:13px;color:var(--mut);margin:-6px 0 8px}
+.cbs{display:flex;flex-wrap:wrap;gap:0 16px}
+
+/* ===== Listas (usuários, configurações) ===== */
+.lin{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--bd)}
+.lin:last-child{border-bottom:0}
+.lin .txt{flex:1;min-width:0}
+.lin .txt b{display:block}
+.lin .txt small{color:var(--mut)}
+.lin.apagado{opacity:.55}
+.subnav{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.subnav button{min-height:36px;padding:4px 14px;background:var(--soft);color:var(--pri2)}
+.subnav button.on{background:var(--pri);color:#fff}
+/* Configurações → Planilhas e modelos: um grupo fechado por assunto (abre com um clique) */
+.cfgG{border:1px solid var(--bd);border-radius:14px;padding:8px 12px;margin:0 0 8px;background:var(--card)}
+.cfgG>summary{padding:4px 0}
+.cfgG[open]>summary{margin-bottom:4px;border-bottom:1px solid var(--bd);padding-bottom:8px}
+
+/* ===== Barra fina de carregamento no topo (igual à de hoje) ===== */
+#carreg{position:fixed;top:0;left:0;right:0;height:3px;overflow:hidden;z-index:100;pointer-events:none}
+#carreg:after{content:"";position:absolute;top:0;width:40%;height:100%;background:var(--pri);animation:carreg 1.1s ease-in-out infinite}
+@keyframes carreg{0%{left:-40%}100%{left:100%}}
+/* 07/12: o carregando do sistema antigo. Só o símbolo do CRAS animado no canto de baixo, sem
+   caixa em volta; e a tela "ocupada" (cursor de proibido, nada responde ao clique), menos as
+   janelas abertas. Classe posta pelo app.js (ocupado) depois de 0,25 s de espera. */
+#carregP{position:fixed;right:16px;bottom:16px;z-index:100;pointer-events:none}
+#carregP .cmarca{--w:79px;margin:0}
+html.ocupado{cursor:not-allowed}
+html.ocupado body{pointer-events:none}
+html.ocupado .modal{pointer-events:auto}
+/* A abertura do antigo: tela inteira com o símbolo e "Preparando o sistema…" (login.js). */
+#abertura{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:var(--bg)}
+#abertura.sumir{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility .35s}
+#abertura .abMsg{margin-top:14px;color:var(--mut);font-size:14px;text-align:center}
+
+/* Celular: tudo cabe na largura, sem rolagem para o lado */
+/* 06/12 (prints do celular do Irving): logo + "CRAS · Atendimento" + 7 botões passavam de
+   ~420 px num telefone de 360 px. A página ficava mais larga que a tela, o botão da conta era
+   cortado e tudo "escorregava" para o lado. Agora o título some (o logo fica), o logo encolhe e
+   os botões ficam mais justos. A barra de abas não quebra mais em 2 linhas (o "CI" descia
+   sozinho): fica numa linha que rola para o lado com o dedo. */
+@media (max-width:600px){
+  header{padding:6px 8px;gap:4px}
+  header b{display:none}
+  .cmTopo{--w:38px;margin-right:0}
+  header .hdr-r{gap:2px;min-width:0}
+  header .hbtn{padding:5px;min-height:34px;border-radius:10px}
+  #bConta{padding:3px}
+  #bConta .ico.u{width:24px;height:24px}
+  #bConta>span,#bConta>svg:last-child{display:none}
+  .menu{max-width:calc(100vw - 16px)}
+  .menu:has(#bTema){min-width:0;width:300px}
+  .caixaLogin .card{padding:22px 18px}
+  main{padding:10px 10px 84px}            /* embaixo: espaço para o botão "Fila (0)" não cobrir o fim */
+  .card{padding:16px;border-radius:16px}
+  .nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .nav::-webkit-scrollbar{display:none}
+  .nav button{flex:1 0 auto;font-size:14px;padding-left:9px;padding-right:9px;min-height:38px}
+  /* rede de segurança: se alguma tela ainda passar da largura, corta em vez de a página toda
+     escorregar para o lado (clip não atrapalha as barras presas no topo) */
+  body{overflow-x:clip}
+}
+
+/* ===================================================================================
+   MARCA DO CRAS (telhado + 7 pessoas) — igual a de hoje (aparencia/marca-e-temas.html).
+   O desenho é feito pelo js/marca.js; aqui ficam as animações.
+   =================================================================================== */
+.cmarca{display:inline-flex;flex-direction:column;align-items:center;line-height:1}
+.cmarca svg{width:var(--w,120px);height:auto;overflow:visible}
+.cmarca .teto{fill:none;stroke:#1d1d1f;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
+.cmarca .p{transform-box:fill-box;transform-origin:50% 100%}
+.cmarca .nm{font:900 calc(var(--w,120px)*.3)/1 system-ui,sans-serif;letter-spacing:.02em;color:#1d1d1f;margin-top:4px}
+.cmarca .lc{font:800 calc(var(--w,120px)*.095)/1.2 system-ui,sans-serif;color:#e3262d;letter-spacing:.04em}
+/* entrada: o telhado se desenha, as pessoas sobem uma a uma, o nome aparece */
+.cmarca.cm-intro .teto{stroke-dashoffset:1;animation:cm-teto .8s cubic-bezier(.2,.7,.2,1) forwards}
+.cmarca.cm-intro .p{animation:cm-sobe .55s cubic-bezier(.2,.8,.3,1.3) both;animation-delay:calc(.45s + var(--i)*.09s)}
+.cmarca.cm-intro .nm,.cmarca.cm-intro .lc{animation:cm-in .6s ease 1.1s both}
+/* carregando: as pessoas fazem uma "onda" e o telhado pisca */
+.cmarca.cm-load .p{animation:cm-onda 1.3s ease-in-out infinite;animation-delay:calc(var(--i)*.11s)}
+.cmarca.cm-load .teto{animation:cm-pisca 1.3s ease-in-out infinite}
+@keyframes cm-teto{to{stroke-dashoffset:0}}
+@keyframes cm-sobe{from{transform:scaleY(0);opacity:0}to{transform:none;opacity:1}}
+@keyframes cm-in{from{opacity:0;transform:translateY(6px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}
+@keyframes cm-onda{0%,60%,100%{transform:none}30%{transform:translateY(-14%)}}
+@keyframes cm-pisca{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.cmarca *{animation:none!important;stroke-dashoffset:0!important}}
+/* 08/12: os filtros do Log (Configurações → Ajustes do sistema → Log). */
+.logF{display:grid;grid-template-columns:2fr 1.4fr 1fr auto auto;gap:6px;align-items:end;margin-top:8px}
+.logF input{margin:0}
+.logF label{display:flex;flex-direction:column;font-size:12.5px;gap:2px}
+@media(max-width:760px){.logF{grid-template-columns:1fr 1fr}}
