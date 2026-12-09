@@ -12,12 +12,33 @@ body.modo-dia main { padding-left: 16px !important; margin-left: auto !important
 #bModo.on { background: var(--pri); color: #fff; }
 #bModo.on:hover { background: var(--pri2); }
 @media (max-width: 600px) { #bModo .bmTxt { display: none; } }
+/* 09/12 (Irving): o botão "Fim do dia" do topo só aparece no CELULAR. No computador ele some,
+   a não ser que o modo já esteja ligado (aberto pelo app ou pelo ?modo=dia), para sempre dar
+   para voltar ao sistema completo. */
+@media (min-width: 601px) { body:not(.modo-dia) #bModo { display: none; } }
 
 /* o cartão do alto e as 4 abas */
 .fdTopo { padding-bottom: 12px; }
-.fdAbas { grid-template-columns: repeat(4, 1fr); margin: 12px 0 0; }
-.fdAbas button { white-space: normal; line-height: 1.15; padding: 6px 8px; min-height: 42px; }
-@media (max-width: 600px) { .fdAbas { grid-template-columns: 1fr 1fr; } }
+.fdAbas { grid-template-columns: repeat(var(--n, 4), 1fr); margin: 12px 0 0; }
+.fdAbas button { white-space: normal; line-height: 1.15; padding: 6px 8px; min-height: 46px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; }
+.fdAbas .ico { width: 18px; height: 18px; flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .fdAbas { grid-template-columns: repeat(var(--n, 4), 1fr); }
+  .fdAbas button { flex-direction: column; gap: 3px; font-size: 12.5px; padding: 6px 2px; min-height: 58px; }
+}
+/* ícone de traço dentro dos botões e títulos (o mesmo .ico do topo) */
+.fdIc { display: inline-flex; align-items: center; gap: 7px; }
+.fdIc .ico { width: 18px; height: 18px; flex: 0 0 auto; }
+h2.fdIc .ico { width: 22px; height: 22px; color: var(--pri2); }
+/* Documentos: o CPF grande (teclado numérico no celular) e o aviso dos guardados sem internet */
+.fdCpf { font-size: 22px; letter-spacing: .04em; min-height: 52px; }
+.fdEspera { display: flex !important; align-items: center; flex-wrap: wrap; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: #fff3cd; color: #8a6100; font-size: 14.5px; }
+:is(html.dark,html.t-noite,html.t-dracula) .fdEspera { background: rgba(255,200,80,.14); color: #f0cf7a; }
+/* Tempo médio: a barrinha embaixo do nome e as colunas que somem no celular */
+.fdBarra { height: 5px; border-radius: 3px; background: var(--nav); margin-top: 4px; max-width: 220px; }
+.fdBarra i { display: block; height: 100%; border-radius: 3px; background: var(--pri); }
+@media (max-width: 600px) { .fdEsc { display: none; } }
 
 /* Relatório */
 .fdTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 6px; }
@@ -41,3 +62,10 @@ body.modo-dia main { padding-left: 16px !important; margin-left: auto !important
 #fdDocBusca { margin: 4px 0 8px; }
 
 @media print { body.modo-dia header { display: none; } }
+
+/* Lista de presença (reuniao.js): os campos do cabeçalho e o "Ver / editar o texto" */
+.prCampos { margin-top: 4px; }
+.prCampos #prFac { margin-top: 6px; }
+.prTexto { margin: 8px 0 4px; }
+.prTexto summary { cursor: pointer; color: var(--pri2); font-weight: 600; font-size: 14px; padding: 4px 0; }
+.prTexto textarea { margin-top: 4px; }

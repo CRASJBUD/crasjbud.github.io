@@ -258,6 +258,30 @@ const Reuniao = (() => {
       'LOCAL: Centro de Referência de Assistência Social – CRAS Jardim Brasília';
   }
 
+  const LOCAL_PADRAO = 'Centro de Referência de Assistência Social – CRAS Jardim Brasília';
+  /** O local da última lista (fica guardado no computador; padrão: o CRAS). */
+  function localGuardado() {
+    try { return localStorage.getItem('cras_pres_local') || LOCAL_PADRAO; } catch (erro) { return LOCAL_PADRAO; }
+  }
+  function hojeIso() {
+    const d = new Date();
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+  /**
+   * 09/12: o cabeçalho montado pelos campos, nas mesmas 4 linhas do modelo da equipe
+   * (TEMA / DATA + HORÁRIO / FACILITADORA / LOCAL). Pura (testada no Node).
+   */
+  function cabDosCampos(o) {
+    o = o || {};
+    const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(o.data || ''));
+    const data = dia ? dia[3] + '/' + dia[2] + '/' + dia[1] : String(o.data || '');
+    const hora = String(o.hora || '').slice(0, 5);
+    return 'TEMA: ' + String(o.tema || '').trim() + '\n' +
+      'DATA: ' + data + '    HORÁRIO: ' + (hora ? hora + 'h.' : '') + '\n' +
+      'FACILITADORA: ' + String(o.fac || '').trim() + '\n' +
+      'LOCAL: ' + (String(o.local || '').trim() || LOCAL_PADRAO);
+  }
+
   /** Marca o(s) facilitador(es) na linha que começa com FACILITADOR (mantém o rótulo). */
   function facilitador(cab, ass) {
     const ls = String(cab || '').split('\n');
@@ -395,13 +419,25 @@ const Reuniao = (() => {
             .filter((n, i, a) => a.indexOf(n) === i).map(n => '<option value="' + e(n) + '">').join('') +
           '</datalist></div>' +
       '</div>' +
-      '<label>Facilitador(a) <small style="font-weight:400">(marque um ou mais: preenche a linha FACILITADORA abaixo)</small></label>' +
-      '<div class="chips-f" id="prR">' +
-        ((presD.tecnicos || []).map(t => '<label class="ck"><input type="checkbox" class="prRc" value="' + e(t.ass || t.nome) + '"> ' + e(t.nome || t.ass) + '</label>').join('') ||
-          '<span class="sub">Nenhum técnico ativo.</span>') +
+      // 09/12 (Irving: "melhorar a forma de preencher o cabeçalho"): em vez de editar o texto
+      // inteiro, um campo por linha do cabeçalho. O texto final é montado sozinho (cabDosCampos)
+      // e fica num "Ver / editar o texto" para quem quiser mexer à mão.
+      '<div class="g2 prCampos">' +
+        '<div class="s2"><label for="prTema">Tema</label><input id="prTema" maxlength="120" placeholder="Ex.: Direitos da pessoa idosa"></div>' +
+        '<div><label for="prData">Data</label><input id="prData" type="date" value="' + e(hojeIso()) + '"></div>' +
+        '<div><label for="prHora">Horário</label><input id="prHora" type="time" value="' + e(horaBR()) + '"></div>' +
+        '<div class="s2"><label>Facilitador(a) <small style="font-weight:400">(toque para marcar um ou mais)</small></label>' +
+          '<div class="chips-f" id="prR">' +
+            ((presD.tecnicos || []).map(t => '<label class="ck"><input type="checkbox" class="prRc" value="' + e(t.ass || t.nome) + '"> ' + e(t.nome || t.ass) + '</label>').join('') ||
+              '<span class="sub">Nenhum técnico ativo.</span>') +
+          '</div>' +
+          '<input id="prFac" maxlength="160" placeholder="Ou escreva aqui (ex.: alguém de fora)"></div>' +
+        '<div class="s2"><label for="prLocal">Local</label><input id="prLocal" maxlength="160" value="' + e(localGuardado()) + '"></div>' +
       '</div>' +
-      '<label for="prCab">Cabeçalho <small style="font-weight:400">(uma linha por item; o rótulo em MAIÚSCULAS antes de ":" sai em negrito)</small></label>' +
-      '<textarea id="prCab" rows="5">' + e(cabPadrao()) + '</textarea>' +
+      '<details class="prTexto"><summary>Ver / editar o texto do cabeçalho</summary>' +
+        '<p class="sub" style="margin:4px 0">É assim que sai no papel. Mexeu aqui, os campos de cima param de mudar o texto (o botão "Refazer pelos campos" volta).</p>' +
+        '<textarea id="prCab" rows="5"></textarea>' +
+        '<button type="button" class="sec sm" id="prRefaz">Refazer pelos campos</button></details>' +
       '<label for="prB">Linhas em branco no fim (para quem chegar depois)</label>' +
       '<input id="prB" type="number" min="0" max="80" value="' +
         Math.max(5, 25 - presP.filter((_, i) => presMarc[i]).length) + '" style="max-width:120px">' +
@@ -443,14 +479,27 @@ const Reuniao = (() => {
         });
       };
     });
-    presEl.querySelectorAll('.prRc').forEach(c => {
-      c.onchange = () => {
-        const ta = $('prCab');
-        if (!ta) return;
-        const ass = Array.from(presEl.querySelectorAll('.prRc:checked')).map(x => x.value).join(' / ');
-        ta.value = facilitador(ta.value, ass);
-      };
-    });
+    // Os campos do cabeçalho montam o texto (a menos que a pessoa tenha editado o texto à mão).
+    let aMao = false;
+    const monta = () => {
+      const ta = $('prCab');
+      if (!ta || aMao) return;
+      const marc = Array.from(presEl.querySelectorAll('.prRc:checked')).map(x => x.value);
+      const escrito = String(($('prFac') || {}).value || '').trim();
+      ta.value = cabDosCampos({
+        tema: ($('prTema') || {}).value, data: ($('prData') || {}).value, hora: ($('prHora') || {}).value,
+        fac: marc.concat(escrito ? [escrito] : []).join(' / '), local: ($('prLocal') || {}).value
+      });
+    };
+    ['prTema', 'prData', 'prHora', 'prFac', 'prLocal'].forEach(id => { const x = $(id); if (x) x.addEventListener('input', monta); });
+    presEl.querySelectorAll('.prRc').forEach(c => { c.onchange = monta; });
+    const ta = $('prCab');
+    if (ta) ta.addEventListener('input', () => { aMao = true; });
+    const rf = $('prRefaz');
+    if (rf) rf.onclick = () => { aMao = false; monta(); };
+    const lc = $('prLocal');
+    if (lc) lc.addEventListener('change', () => { try { localStorage.setItem('cras_pres_local', lc.value.trim()); } catch (erro) { } });
+    monta();
     const g = presEl.querySelector('[data-gerar]');
     if (g) g.onclick = () => gerar(g);
   }
@@ -501,5 +550,5 @@ const Reuniao = (() => {
     setTimeout(() => { try { w.print(); } catch (erro) { } }, 400);
   }
 
-  return { abrir, presenca, cabPadrao, rotHtml, htmlLista, facilitador };
+  return { abrir, presenca, cabPadrao, cabDosCampos, rotHtml, htmlLista, facilitador };
 })();

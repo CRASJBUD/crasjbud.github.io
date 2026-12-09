@@ -215,7 +215,7 @@ const Documentos = (() => {
   function abre(cpf, nome) {
     const d = soDig(cpf);
     if (d.length !== 11) return pede(d);
-    D = { cpf: d, nome: String(nome || '').trim(), fotos: [], pdf: null, pdfNome: '', tit: 'TERMO', outro: '', lista: null, ed: null, modoDoc: D ? D.modoDoc : true };
+    D = { cpf: d, nome: String(nome || '').trim(), fotos: [], pdf: null, pdfNome: '', tit: 'TERMO', outro: '', lista: null, ed: null, modoDoc: false };   // 09/12 (Irving): sempre colorido, o modo cinza saiu
     janela();
     desenha();
     lista();
@@ -383,7 +383,7 @@ const Documentos = (() => {
     const M = 2200, k = Math.min(1, M / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    D.ed = { src: c, pts: null, modo: D.modoDoc !== false };
+    D.ed = { src: c, pts: null, modo: false };   // 09/12: sempre colorido
     edPontos(0.06);
     edTela();
   }
@@ -406,7 +406,6 @@ const Documentos = (() => {
       '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">' +
         '<button type="button" class="sec sm" data-gira>↻ Girar 90°</button>' +
         '<button type="button" class="sec sm" data-inteira>⛶ Foto inteira</button>' +
-        '<label class="ck" style="margin:0"><input type="checkbox" data-modo' + (E.modo ? ' checked' : '') + '>Modo documento (cinza, mais nítido e leve)</label>' +
       '</div>' +
       '<div class="row fim"><button type="button" class="sec" data-edcancela>Cancelar</button><button type="button" class="ok" data-edok>✔ Usar esta foto</button></div>';
     const cv = q('#docEdC');
@@ -481,7 +480,17 @@ const Documentos = (() => {
       }
       if (pdf.length > MAX) throw new Error('O documento passa de 2 MB (limite do DATAPREV).');
       const opId = 'doc-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-      const r = await BD.ajudante('docSalvar', { cpf: E.cpf, nome: E.nome, titulo: tit, pdf64: b64DeBytes(pdf), origem: origem, opId: opId });
+      const pedido = { cpf: E.cpf, nome: E.nome, titulo: tit, pdf64: b64DeBytes(pdf), origem: origem, opId: opId };
+      let r;
+      try {
+        r = await BD.ajudante('docSalvar', pedido);
+      } catch (x) {
+        // 09/12 (Irving: "salvar offline se tiver sem internet"): sem internet, o documento fica
+        // guardado neste aparelho e vai sozinho quando a internet voltar (Offline, abaixo).
+        if (!semRede(x)) throw x;
+        await Offline.guardar(pedido);
+        r = { mensagem: 'Sem internet: o documento ficou guardado neste aparelho e vai ser enviado sozinho quando a internet voltar. Não feche o navegador até lá.' };
+      }
       App.aviso((r && r.mensagem) || 'Documento salvo.', 'ok');
       if (D !== E) return;
       E.fotos = []; E.pdf = null; E.pdfNome = ''; E.outro = '';
@@ -492,6 +501,88 @@ const Documentos = (() => {
       if (b.isConnected) { b.disabled = false; b.innerHTML = txt; }
     }
   }
+
+  // =====================================================================================
+  // OFFLINE (09/12): documentos salvos sem internet
+  // Ficam no IndexedDB DESTE navegador (não vão para o celular de ninguém nem para a nuvem) só
+  // até serem enviados; enviados, são apagados daqui. Cada um guarda o login de quem salvou e
+  // só é enviado com essa pessoa logada (o ajudante registra quem mandou). O opId é o mesmo do
+  // primeiro clique: se o envio cair no meio, mandar de novo não duplica.
+  // Limite: 20 documentos esperando. Só funciona com a página já aberta quando a internet cai
+  // (abrir o sistema sem internet não dá: o login precisa do banco).
+  // =====================================================================================
+  function semRede(x) {
+    const m = String((x && x.message) || x || '');
+    return (typeof navigator !== 'undefined' && navigator.onLine === false) || /não respondeu|sem conexão|failed to fetch|networkerror|load failed/i.test(m);
+  }
+  const Offline = (() => {
+    const BANCO = 'cras-docs-offline', LOJA = 'docs', MAXF = 20;
+    function abrirBd() {
+      return new Promise((ok, falha) => {
+        if (typeof indexedDB === 'undefined') return falha(new Error('Este navegador não guarda documentos sem internet.'));
+        const r = indexedDB.open(BANCO, 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore(LOJA, { keyPath: 'opId' }); };
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => falha(r.error || new Error('Não deu para guardar no aparelho.'));
+      });
+    }
+    // fn recebe a "loja" e devolve o pedido (getAll, put, delete); a resposta vem no fim.
+    async function op(modo, fn) {
+      const bd = await abrirBd();
+      return new Promise((ok, falha) => {
+        const t = bd.transaction(LOJA, modo);
+        const r = fn(t.objectStore(LOJA));
+        t.oncomplete = () => { bd.close(); ok(r ? r.result : undefined); };
+        t.onerror = () => { bd.close(); falha(t.error || new Error('Erro no armazenamento do aparelho.')); };
+      });
+    }
+    const todos = () => op('readonly', l => l.getAll()).then(x => x || []).catch(() => []);
+    async function guardar(p) {
+      const ja = await todos();
+      if (ja.length >= MAXF) throw new Error('Já há ' + MAXF + ' documentos esperando internet neste aparelho. Espere a internet voltar.');
+      const u = (App.ctx() && App.ctx().usuario) || {};
+      await op('readwrite', l => l.put(Object.assign({}, p, { login: u.login || '', quando: Date.now() })));
+      avisa();
+    }
+    let enviando = false;
+    /** Manda o que estiver guardado (só os de quem está logado). Devolve quantos foram. */
+    async function enviar(mostrar) {
+      if (enviando || !App.ctx() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 0;
+      enviando = true;
+      let n = 0, erro = '';
+      try {
+        const u = App.ctx().usuario || {};
+        for (const d of await todos()) {
+          if (d.login && d.login !== u.login) continue;
+          try {
+            const p = Object.assign({}, d); delete p.login; delete p.quando;
+            await BD.ajudante('docSalvar', p);
+            await op('readwrite', l => l.delete(d.opId));
+            n++;
+          } catch (x) {
+            if (semRede(x)) break;              // a internet caiu de novo: tenta depois
+            erro = x.message || String(x);      // o ajudante recusou: fica guardado e avisa
+          }
+        }
+      } finally { enviando = false; }
+      if (n) App.aviso(n + ' documento(s) salvo(s) sem internet foram enviados.', 'ok');
+      else if (erro && mostrar) App.aviso('Não deu para enviar: ' + erro, 'err');
+      avisa();
+      return n;
+    }
+    async function quantos() {
+      const u = (App.ctx() && App.ctx().usuario) || {};
+      return (await todos()).filter(d => !d.login || d.login === u.login).length;
+    }
+    // Avisa quem quiser saber (a aba Documentos do Fim do dia mostra o número).
+    const ouvintes = [];
+    function avisa() { quantos().then(n => ouvintes.forEach(f => { try { f(n); } catch (e) { } })); }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => setTimeout(() => enviar(false), 2000));
+      setInterval(() => enviar(false), 60000);
+    }
+    return { guardar, enviar, quantos, ouvir: f => ouvintes.push(f) };
+  })();
 
   async function ver(id, b) {
     const txt = b.innerHTML, nome = D && D.nome;
@@ -517,5 +608,5 @@ const Documentos = (() => {
     if (D === E) lista();
   }
 
-  return { abre, maskCpf, tamanho, b64DeBytes, bytesDeB64, ehPdf, jpegInfo, pdfDeJpegs, homografia, MAX };
+  return { abre, Offline, semRede, maskCpf, tamanho, b64DeBytes, bytesDeB64, ehPdf, jpegInfo, pdfDeJpegs, homografia, MAX };
 })();
