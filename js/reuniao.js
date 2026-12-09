@@ -411,6 +411,24 @@ const Reuniao = (() => {
     presEl.innerHTML =
       '<div class="row" style="align-items:center"><h2 style="margin:0;flex:1">Lista de presença</h2>' +
         '<button type="button" class="sec sm" data-fechar>Fechar</button></div>' +
+      // 09/12 (Irving: "na lista de presença tem que dar pra selecionar os nomes"): as pessoas
+      // vêm PRIMEIRO, em linhas grandes de tocar, com busca, contador e "acrescentar um nome".
+      '<div class="prPes">' +
+        '<div class="row" style="align-items:center"><h3 style="margin:0;flex:1">Quem vai na lista</h3>' +
+          '<span class="tg az" id="prConta"></span></div>' +
+        '<p class="sub" style="margin:4px 0 8px">Toque no nome para marcar ou desmarcar. Vêm marcadas as de REUNIÃO.</p>' +
+        '<div class="chips-f">' +
+          '<button type="button" class="sec sm" data-pp="todos">Todos</button>' +
+          '<button type="button" class="sec sm" data-pp="fila">REUNIÃO + aguardando</button>' +
+          '<button type="button" class="sec sm" data-pp="reu">Só REUNIÃO</button>' +
+          '<button type="button" class="sec sm" data-pp="nenhum">Nenhum</button>' +
+        '</div>' +
+        (presP.length > 8 ? '<input id="prBusca" type="search" placeholder="Procurar um nome na lista" autocomplete="off">' : '') +
+        '<div class="rlist prRl" id="prRl"></div>' +
+        '<div class="row prMais"><input id="prNovo" class="cresce" maxlength="120" placeholder="Acrescentar um nome que não está acima" autocomplete="off">' +
+          '<button type="button" class="sec sm" id="prNovoB">+ Pôr na lista</button></div>' +
+      '</div>' +
+      '<h3 style="margin:16px 0 4px">Cabeçalho</h3>' +
       '<div class="g2">' +
         '<div><label for="prTi">Título</label><input id="prTi" value="LISTA DE PRESENÇA" maxlength="80"></div>' +
         '<div><label for="prT">Tipo da reunião <small style="font-weight:400">(escolha ou escreva)</small></label>' +
@@ -441,23 +459,9 @@ const Reuniao = (() => {
       '<label for="prB">Linhas em branco no fim (para quem chegar depois)</label>' +
       '<input id="prB" type="number" min="0" max="80" value="' +
         Math.max(5, 25 - presP.filter((_, i) => presMarc[i]).length) + '" style="max-width:120px">' +
-      '<p class="sub" style="margin:8px 0 4px">Pessoas do dia: vêm marcadas as de REUNIÃO. Quem estava ' +
-        'aguardando ou foi atendido e participou, marque aqui (ou use os botões).</p>' +
-      '<div class="chips-f">' +
-        '<button type="button" class="sec sm" data-pp="todos">Todos</button>' +
-        '<button type="button" class="sec sm" data-pp="fila">REUNIÃO + aguardando</button>' +
-        '<button type="button" class="sec sm" data-pp="reu">Só REUNIÃO</button>' +
-        '<button type="button" class="sec sm" data-pp="nenhum">Nenhum</button>' +
-      '</div>' +
-      '<div class="rlist">' +
-        (presP.map((x, i) => '<label><input type="checkbox" class="prC" data-i="' + i + '"' +
-          (presMarc[i] ? ' checked' : '') + '><span style="flex:1">' + e(x.nome) +
-          ' <small class="sub">· ' + (x.reu ? 'REUNIÃO' : x.esp ? 'aguardando' : 'atendido hoje') + '</small></span></label>').join('') ||
-          '<p class="sub">Ninguém no dia.</p>') +
-      '</div>' +
       (presD.modelo ? '' : '<p class="sub">A lista está sem o modelo do Google Docs: ela sai pela lista em HTML ' +
         '(mesmas colunas). O Adm preenche o modelo em Configurações → Planilhas e modelos.</p>') +
-      '<div class="acs"><button type="button" class="ok" data-gerar>🖨 Gerar lista</button>' +
+      '<div class="acs"><button type="button" class="ok" data-gerar><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> Gerar lista</button>' +
         '<button type="button" class="sec" data-fechar>Cancelar</button></div>';
 
     ligaPres();
@@ -466,19 +470,32 @@ const Reuniao = (() => {
   function ligaPres() {
     if (!presEl) return;
     presEl.querySelectorAll('[data-fechar]').forEach(b => { b.onclick = () => fecharPres(); });
-    presEl.querySelectorAll('.prC').forEach(c => {
-      c.onchange = () => { presMarc[c.dataset.i] = c.checked; };
-    });
+    desenhaPes();
     presEl.querySelectorAll('[data-pp]').forEach(b => {
       b.onclick = () => {
         const q = b.dataset.pp;
-        presEl.querySelectorAll('.prC').forEach(c => {
-          const x = presP[Number(c.dataset.i)];
-          c.checked = q === 'todos' || (q === 'reu' && x.reu) || (q === 'fila' && (x.reu || x.esp));
-          presMarc[c.dataset.i] = c.checked;
+        presP.forEach((x, i) => {
+          presMarc[i] = q === 'todos' || (q === 'reu' && x.reu) || (q === 'fila' && (x.reu || x.esp)) || (q !== 'nenhum' && x.extra);
         });
+        desenhaPes();
       };
     });
+    const bu = $('prBusca');
+    if (bu) bu.addEventListener('input', desenhaPes);
+    const novo = $('prNovo'), novoB = $('prNovoB');
+    const poe = () => {
+      const nome = String((novo && novo.value) || '').replace(/\s+/g, ' ').trim();
+      if (nome.length < 2) { if (novo) novo.focus(); return; }
+      const ja = presP.findIndex(x => nrm(x.nome) === nrm(nome));
+      if (ja >= 0) presMarc[ja] = true;
+      else { presP.push({ nome: nome, cpf: '', tel: '', esp: false, reu: false, extra: true }); presMarc[presP.length - 1] = true; }
+      novo.value = '';
+      if (bu) bu.value = '';
+      desenhaPes();
+      novo.focus();
+    };
+    if (novoB) novoB.onclick = poe;
+    if (novo) novo.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); poe(); } });
     // Os campos do cabeçalho montam o texto (a menos que a pessoa tenha editado o texto à mão).
     let aMao = false;
     const monta = () => {
@@ -504,6 +521,27 @@ const Reuniao = (() => {
     if (g) g.onclick = () => gerar(g);
   }
 
+  /** Desenha as pessoas (com a busca) e o contador de marcadas. */
+  function desenhaPes() {
+    const box = $('prRl');
+    if (!box) return;
+    const q = nrm(($('prBusca') || {}).value || '');
+    const rot = x => x.extra ? 'acrescentado' : x.reu ? 'REUNIÃO' : x.esp ? 'aguardando' : 'atendido hoje';
+    const vis = presP.map((x, i) => [x, i]).filter(([x]) => !q || nrm(x.nome).indexOf(q) >= 0);
+    box.innerHTML = vis.map(([x, i]) => '<label class="' + (presMarc[i] ? 'on' : '') + '"><input type="checkbox" class="prC" data-i="' + i + '"' +
+        (presMarc[i] ? ' checked' : '') + '><span style="flex:1">' + e(x.nome) + ' <small class="sub">· ' + rot(x) + '</small></span></label>').join('') ||
+      '<p class="sub" style="margin:6px">' + (presP.length ? 'Nenhum nome com essa busca.' : 'Ninguém no dia ainda. Acrescente os nomes abaixo.') + '</p>';
+    box.querySelectorAll('.prC').forEach(c => {
+      c.onchange = () => { presMarc[c.dataset.i] = c.checked; c.closest('label').classList.toggle('on', c.checked); conta(); };
+    });
+    conta();
+  }
+  function conta() {
+    const n = presP.filter((_, i) => presMarc[i]).length;
+    const t = $('prConta');
+    if (t) t.textContent = n + (n === 1 ? ' marcada' : ' marcadas');
+  }
+
   function fecharPres() {
     if (!presJan) return;
     const j = presJan;
@@ -513,8 +551,7 @@ const Reuniao = (() => {
   }
 
   function gerar(b) {
-    const sel = presEl.querySelectorAll('.prC:checked');
-    const pessoas = Array.from(sel).map(c => presP[Number(c.dataset.i)]).filter(Boolean)
+    const pessoas = presP.filter((_, i) => presMarc[i])
       .map(x => ({ nome: x.nome, tel: x.tel || '' }));
     const branco = Math.max(0, Math.min(80, parseInt(($('prB') || {}).value, 10) || 0));
     const titulo = String(($('prTi') || {}).value || '').trim() || 'LISTA DE PRESENÇA';

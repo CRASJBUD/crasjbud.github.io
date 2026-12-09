@@ -16,6 +16,8 @@ body.modo-dia main { padding-left: 16px !important; margin-left: auto !important
    a não ser que o modo já esteja ligado (aberto pelo app ou pelo ?modo=dia), para sempre dar
    para voltar ao sistema completo. */
 @media (min-width: 601px) { body:not(.modo-dia) #bModo { display: none; } }
+/* 09/12 (2ª volta): fora do celular (fim-do-dia.js, ehCelular) o botão nunca aparece. */
+body:not(.celular) #bModo { display: none !important; }
 
 /* o cartão do alto e as 4 abas */
 .fdTopo { padding-bottom: 12px; }
@@ -69,3 +71,13 @@ h2.fdIc .ico { width: 22px; height: 22px; color: var(--pri2); }
 .prTexto { margin: 8px 0 4px; }
 .prTexto summary { cursor: pointer; color: var(--pri2); font-weight: 600; font-size: 14px; padding: 4px 0; }
 .prTexto textarea { margin-top: 4px; }
+
+/* 09/12 (2ª volta): Lista de presença: os nomes em linhas grandes de tocar (celular). */
+.prPes { background: var(--inp); border-radius: 16px; padding: 12px; margin: 10px 0 4px; }
+.prPes .rlist { background: var(--card); max-height: 50vh; }
+.prRl label { min-height: 44px; padding: 8px 10px; font-size: 16px; cursor: pointer; }
+.prRl label.on { background: var(--soft); }
+.prRl input { width: 20px; height: 20px; accent-color: var(--pri); flex: none; }
+.prMais { margin-top: 4px; }
+.prMais input { margin: 0; background: var(--card); }
+#prBusca { background: var(--card); margin: 0 0 4px; }

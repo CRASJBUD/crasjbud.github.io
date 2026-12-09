@@ -39,9 +39,10 @@ const FimDia = (() => {
     ['fim', 'Finalizar o dia'],
     ['rel', 'Relatório do dia'],
     ['docs', 'Documentos'],
-    ['pres', 'Lista de presença'],
-    ['tempo', 'Tempo médio']        // só o Adm (abasDe)
+    ['pres', 'Lista de presença']
   ];
+  // 09/12 (Irving: "o tempo médio é pra aparecer em configurações"): o Tempo médio saiu das
+  // abas e virou a tela 'tempomedio', na faixa de Configurações (só Adm).
 
   // =====================================================================================
   // Funções puras (testadas no Node)
@@ -178,6 +179,20 @@ const FimDia = (() => {
     catch (e) { return false; }
   }
 
+  /**
+   * 09/12 (Irving: "no computador continua aparecendo... ele seria apenas para telefone"):
+   * o Fim do dia só existe no CELULAR. Celular = tela de toque (dedo) e tela pequena
+   * (o lado menor com menos de 600 px). No computador nada dele aparece: nem o botão do
+   * topo, nem o modo (mesmo com ?modo=dia no endereço ou o app instalado no computador).
+   */
+  function ehCelular() {
+    try {
+      const toque = window.matchMedia('(pointer: coarse)').matches;
+      const menor = Math.min(window.screen.width || 9999, window.screen.height || 9999);
+      return toque && menor < 600;
+    } catch (e) { return false; }
+  }
+
   function guardaModo(sim) {
     try { if (sim) sessionStorage.setItem(CHAVE, 'dia'); else sessionStorage.removeItem(CHAVE); } catch (e) { }
     // O endereço acompanha (sem recarregar): quem copiar o link ou recarregar cai no mesmo modo.
@@ -207,6 +222,7 @@ const FimDia = (() => {
   }
 
   function ligar() {
+    if (!ehCelular()) return;
     ligado = true;
     document.body.classList.add('modo-dia');
     document.body.classList.remove('drawer');
@@ -265,7 +281,7 @@ const FimDia = (() => {
     nuvem: SVG('<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 13 3 3 0 0 0 6 19z"/><path d="M12 12v6M9 15l3-3 3 3"/>')
   };
   /** As abas que esta pessoa vê: o Tempo médio é só do Adm. */
-  function abasDe(u) { return ABAS.filter(a => a[0] !== 'tempo' || (u && u.adm)); }
+  function abasDe(u) { return ABAS.slice(); }
 
   function abrir(elemento, ctx) {
     el = elemento;
@@ -334,7 +350,6 @@ const FimDia = (() => {
     } else if (id === 'rel') abaRel(c);
     else if (id === 'docs') abaDocs(c);
     else if (id === 'pres') abaPres(c);
-    else if (id === 'tempo') abaTempo(c);
   }
 
   // ---------- leitura do relatório (usada pelo Relatório e pela Presença) ----------
@@ -488,6 +503,12 @@ const FimDia = (() => {
   // 09/12 (Irving): quanto dura o atendimento de cada servidor. Só o Adm vê (o banco também
   // confere) e NÃO entra no relatório do dia.
   let tempoDe = '', tempoAte = '';
+  /** A tela de Configurações → Tempo médio de atendimento (só Adm). */
+  function abrirTempo(elemento) {
+    elemento.innerHTML = App.cfgFaixa('tempomedio') + '<div id="fdTempoTela"></div>';
+    App.cfgLiga(elemento);
+    abaTempo($('fdTempoTela'));
+  }
   function abaTempo(c) {
     const hoje = hojeBr();
     if (!tempoAte) { tempoAte = hoje; tempoDe = hoje; }
@@ -495,7 +516,7 @@ const FimDia = (() => {
     const ini = hoje.slice(0, 8) + '01';
     c.innerHTML = '<div class="card">' +
       '<h2 style="margin:0 0 4px" class="fdIc">' + ICO.tempo + 'Tempo médio de atendimento</h2>' +
-      '<p class="sub">Só o Adm vê esta aba. Conta do "Atender" até Finalizar/Encaminhar. Ficam fora: orientações, visitas e lançamentos, ' +
+      '<p class="sub">Só o Adm vê esta tela. Conta do "Atender" até Finalizar/Encaminhar. Ficam fora: orientações, visitas e lançamentos, ' +
         'linhas da planilha, o que o Finalizar o dia fechou sozinho e atendimentos com mais de 4 horas (esquecidos abertos).</p>' +
       '<div class="row" style="align-items:flex-end">' +
         '<div><label for="fdTde" style="margin-top:0">De</label><input id="fdTde" type="date" value="' + esc(tempoDe) + '" max="' + esc(hoje) + '"></div>' +
@@ -595,7 +616,9 @@ const FimDia = (() => {
       try { sessionStorage.setItem(CHAVE_ABA, ab[1]); } catch (e) { }
       try { const u = new URL(location.href); u.searchParams.delete('aba'); history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash); } catch (e) { }
     }
-    if (modoDoEndereco(location.search, guardado)) {
+    const celular = ehCelular();
+    document.body.classList.toggle('celular', celular);
+    if (celular && modoDoEndereco(location.search, guardado)) {
       ligado = true;
       document.body.classList.add('modo-dia');
       guardaModo(true);
@@ -607,9 +630,10 @@ const FimDia = (() => {
     const b = $('bModo');
     if (b) b.addEventListener('click', cliqueTopo);
     aoIr('');
-    App.registrar({ id: 'fimdia', titulo: 'Fim do dia', pode: () => true, abrir: abrir, menu: false });
+    App.registrar({ id: 'fimdia', titulo: 'Fim do dia', pode: () => ehCelular(), abrir: abrir, menu: false });
+    App.registrar({ id: 'tempomedio', titulo: 'Tempo médio de atendimento', pode: u => !!(u && u.adm), abrir: abrirTempo, menu: false });
   }
 
-  return { minTxt, ligado: () => ligado, ligar, desligar, aoIr, hojeBr, menosDias, situacao, atdLinha, relTexto, relImpressao, modoDoEndereco };
+  return { ehCelular, minTxt, ligado: () => ligado, ligar, desligar, aoIr, hojeBr, menosDias, situacao, atdLinha, relTexto, relImpressao, modoDoEndereco };
 })();
 if (typeof module !== 'undefined') module.exports = FimDia;

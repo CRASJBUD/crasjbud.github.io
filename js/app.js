@@ -76,7 +76,7 @@ const App = (() => {
   // As duas telas não ficam na barra de abas; abrem pelo menu da conta → Configurações.
   // Esta faixa, no alto das duas, troca de uma para a outra.
   // 07/12 (Irving): "Falta lançar na planilha" saiu do menu da conta e veio para cá.
-  const CFG_TELAS = [['usuarios', 'Usuários e assinaturas'], ['config', 'Ajustes do sistema'], ['pendencias', 'Falta lançar na planilha']];
+  const CFG_TELAS = [['usuarios', 'Usuários e assinaturas'], ['config', 'Ajustes do sistema'], ['pendencias', 'Falta lançar na planilha'], ['tempomedio', 'Tempo médio de atendimento']];
   // A Minha área (07/12): as telas pessoais juntas.
   const MINHA = [['minha', 'Meus dados'], ['estatistica', 'Minha estatística'], ['com', 'Comunicados e orientações'], ['sug', 'Sugestões e bugs']];
   // A faixa de botões no alto (classe .lado, a mesma da gaveta da fila). Só as telas que a pessoa pode abrir.
