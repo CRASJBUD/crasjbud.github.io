@@ -121,6 +121,15 @@ const FormRapido = (() => {
     return { chave, dados, nomeArq };
   }
 
+  /** Baixa um arquivo (Blob) com o nome dado. Tira do nome os caracteres que o Windows não aceita. */
+  function baixar(blob, nome) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = String(nome).replace(/[\\/:*?"<>|]+/g, '-').trim();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
   // ---------- a janela com as folhas ----------
   /**
    * Mostra o formulário montado. r = o que preparar() devolveu.
@@ -133,7 +142,7 @@ const FormRapido = (() => {
     j.el.innerHTML = '<div class="verTopo"><h2 style="margin:0 0 8px">✔ ' + e(titulo || 'Formulário') + ' pronto <small class="sub">· modo rápido</small></h2>' +
       '<div class="row" style="gap:8px;flex-wrap:wrap">' +
       '<button type="button" class="ok" id="rImp" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> Imprimir</button>' +
-      '<button type="button" class="sec" id="rSalvar" disabled title="Guarda o formulário como PDF no computador"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar PDF</button>' +
+      '<button type="button" class="sec" id="rSalvar" disabled title="Baixa o formulário em PDF, pronto, na pasta Downloads"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg> Salvar PDF</button>' +
       (normal ? '<button type="button" class="sec" id="rNormal" title="Gera de novo pelo Google (modo normal)">Gerar no modo normal</button>' : '') +
       '<button type="button" class="sec" id="rFechar">Fechar e seguir</button></div></div>' +
       '<p class="sub" id="rAviso" style="margin:6px 0 0">Montando as folhas…</p>' +
@@ -145,16 +154,32 @@ const FormRapido = (() => {
       try { f.contentWindow.focus(); f.contentWindow.print(); }
       catch (err) { App.aviso('Não consegui abrir a impressão. Tente de novo.', 'err'); }
     };
-    // 07/12 (pedido do Irving): botão Salvar. O modo rápido não tem arquivo PDF pronto (as folhas
-    // são montadas aqui no navegador, sem o Google). Gerar o PDF dentro da tela exigiria uma
-    // biblioteca pesada e mudaria o desenho; o "Salvar como PDF" do próprio navegador sai igual
-    // à impressão e já vem com o nome do arquivo (o título da página = nome do PDF do ajudante).
-    q('#rSalvar').onclick = () => {
-      App.aviso('Na janela que abrir, em "Destino", escolha "Salvar como PDF" e clique em Salvar.', 'ok');
-      setTimeout(() => {
-        try { f.contentWindow.focus(); f.contentWindow.print(); }
-        catch (err) { App.aviso('Não consegui abrir a janela de salvar. Tente de novo.', 'err'); }
-      }, 400);
+    // 07/12 (pedido do Irving): botão Salvar.
+    // 08/12 (Irving: "não tem como deixar pronto pra baixar"): antes abria a janela de impressão
+    // para a pessoa escolher "Salvar como PDF". Agora a página das folhas gera o PDF sozinha
+    // (rapido/folhas.html, gerarPdf) e o arquivo cai direto em Downloads, já com o nome certo.
+    // Se o gerador falhar (navegador muito antigo, sem internet na hora de carregar), cai no
+    // jeito antigo, para a pessoa nunca ficar sem o arquivo.
+    q('#rSalvar').onclick = async () => {
+      const b = q('#rSalvar'), w = f.contentWindow, txt = b.innerHTML;
+      b.disabled = true; q('#rImp').disabled = true;
+      try {
+        if (!w || typeof w.gerarPdf !== 'function') throw new Error('gerador indisponível');
+        const blob = await w.gerarPdf((n, t) => {
+          b.innerHTML = 'Gerando PDF… ' + (t > 1 ? n + '/' + t : '');
+        });
+        baixar(blob, r.nomeArq + '.pdf');
+        App.aviso('PDF salvo em Downloads.', 'ok');
+      } catch (err) {
+        App.logErro('form-rapido:pdf', r.chave + ': ' + (err && err.message || err));
+        App.aviso('Não consegui gerar o PDF direto. Na janela que abrir, em "Destino", escolha "Salvar como PDF".', 'err');
+        setTimeout(() => {
+          try { f.contentWindow.focus(); f.contentWindow.print(); }
+          catch (e2) { App.aviso('Não consegui abrir a janela de salvar. Tente de novo.', 'err'); }
+        }, 400);
+      } finally {
+        if (j.el.isConnected) { b.innerHTML = txt; b.disabled = false; q('#rImp').disabled = false; }
+      }
     };
     f.onload = async () => {
       try {

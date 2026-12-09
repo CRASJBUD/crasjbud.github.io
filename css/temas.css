@@ -110,7 +110,7 @@ html.t-dracula{--bg:#21222c;--card:#282a36;--tx:#f8f8f2;--mut:#a4acc4;--pri:#9a6
 :is(html.dark,html.t-noite,html.t-dracula) .pill:hover{background:var(--nav)}
 :is(html.dark,html.t-noite,html.t-dracula) .prio.p-sem{background:var(--vmF);color:var(--vmT)}
 :is(html.dark,html.t-noite,html.t-dracula) .ndot{box-shadow:0 0 0 2px var(--card)}
-:is(html.dark,html.t-noite,html.t-dracula) #meuAb{background:var(--amF);border-color:rgba(227,179,65,.45);color:var(--tx)}
+:is(html.dark,html.t-noite,html.t-dracula) #meuAb{background:color-mix(in srgb,color-mix(in srgb,var(--card) 80%,rgb(227,179,65) 20%) 88%,transparent);border-color:rgba(227,179,65,.45);color:var(--tx)}
 
 /* topo: comunicados, anotações, ICOM */
 :is(html.dark,html.t-noite,html.t-dracula) :is(#bAv.y,#bNota.on){background:var(--amF);color:var(--amT)}

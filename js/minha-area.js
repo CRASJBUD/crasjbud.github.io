@@ -28,14 +28,13 @@ const MinhaArea = (() => {
         // A estatística, os comunicados e as sugestões ficam na faixa do alto (app.js, MINHA).
         '<div class="row" style="gap:8px;flex-wrap:wrap">' +
           '<button type="button" class="sec sm" id="euSenhaR">Trocar a minha senha</button>' +
-          (typeof Topo !== 'undefined' && Topo.toggleElo ? '<button type="button" class="sec sm" id="euElo"></button>' : '') +
         '</div>' +
       '</div>' +
       '<div class="card">' +
         '<div class="row">' +
-          '<div style="flex:1"><h2 style="margin:0">Assinatura e senha</h2>' +
+          '<div style="flex:1"><h2 style="margin:0">Assinatura</h2>' +
             '<p class="sub" style="margin:4px 0 0">Assinatura nos formulários: <b id="euAssAtual">' + e(assinatura(u.nome, u.cargo, u.registro)) + '</b></p></div>' +
-          '<button type="button" class="ghost" id="euEditar" title="Editar assinatura ou trocar senha">' + LAPIS + '<span>Editar</span></button>' +
+          '<button type="button" class="ghost" id="euEditar" title="Editar a assinatura dos formulários">' + LAPIS + '<span>Editar</span></button>' +
         '</div>' +
         '<div id="euEd" class="hide" style="margin-top:12px">' +
           '<div class="card" style="box-shadow:none;border:1px solid var(--bd)">' +
@@ -47,12 +46,22 @@ const MinhaArea = (() => {
             '<p class="sub" id="euP"></p>' +
             '<button type="button" id="euSalvar">Salvar assinatura</button>' +
           '</div>' +
-          '<div class="card" style="box-shadow:none;border:1px solid var(--bd);margin-bottom:0">' +
-            '<h3 style="margin-top:0">Trocar senha</h3>' +
-            '<button type="button" class="sec" id="euSenha">Trocar a minha senha</button>' +
-          '</div>' +
+          // 08/12 (Irving: "trocar senha tem em 2 lugares"): ficou só o botão do alto.
         '</div>' +
       '</div>' +
+      // 08/12 (Irving: "colocar seletor igual para consulta = obs"): o "Consulta ↔ descrição"
+      // virou um seletor do mesmo jeito do "Como gerar os formulários" (antes era um botão).
+      (typeof Topo !== 'undefined' && Topo.toggleElo ? '<div class="card"><h2 style="margin:0">Formulário de Consulta e descrição do atendimento</h2>' +
+        '<p class="sub" style="margin:4px 0 8px">Quando você abre o Formulário de Consulta de dentro de um atendimento, o campo <b>Observação</b> do formulário ' +
+          'pode andar junto com a <b>descrição</b> do atendimento. Vale para você, em qualquer computador.</p>' +
+        '<label style="display:flex;gap:8px;align-items:flex-start;font-weight:normal"><input type="radio" name="euElo" value="sim" style="width:auto;margin-top:3px"' + (Topo.eloLigado() ? ' checked' : '') + '>' +
+          '<span><b>Ligadas</b> (padrão) · a Observação já abre com o que está na descrição, e o que você escreve nela vai sozinho para a descrição. ' +
+          'Você escreve uma vez só e os dois ficam iguais.</span></label>' +
+        '<label style="display:flex;gap:8px;align-items:flex-start;font-weight:normal;margin-top:6px"><input type="radio" name="euElo" value="nao" style="width:auto;margin-top:3px"' + (Topo.eloLigado() ? '' : ' checked') + '>' +
+          '<span><b>Separadas</b> · a Observação abre vazia e não mexe na descrição. Use quando o que vai impresso no formulário ' +
+          'precisa ser diferente do que fica registrado no atendimento (como era no sistema antigo).</span></label>' +
+        '<p class="sub" style="margin:8px 0 0">ℹ A troca vale para os próximos formulários. O que já foi escrito não muda.</p>' +
+      '</div>' : '') +
       // Modo de gerar os formulários (07/12/2026): ver js/form-rapido.js
       (typeof FormRapido !== 'undefined' ? '<div class="card"><h2 style="margin:0">Como gerar os formulários</h2>' +
         '<p class="sub" style="margin:4px 0 8px">Vale para você, em qualquer computador.</p>' +
@@ -66,24 +75,12 @@ const MinhaArea = (() => {
     const q = s => el.querySelector(s);
     const prev = () => { q('#euP').textContent = 'Fica assim: ' + assinatura(u.nome, q('#euF').value, q('#euR').value); };
     q('#euSenhaR').onclick = () => Conta.trocarSenha();
-    const elo = q('#euElo');
-    if (elo) {
-      const desenhaElo = () => {
-        const ok = Topo.eloLigado();
-        elo.textContent = '🔗 Consulta ↔ descrição: ' + (ok ? 'ligadas' : 'separadas');
-        elo.title = ok ? 'A observação do Formulário de Consulta e a descrição do atendimento andam juntas. Clique para separar.'
-          : 'A observação do Formulário de Consulta e a descrição do atendimento estão separadas. Clique para ligar de novo.';
-      };
-      elo.onclick = () => Topo.toggleElo();
-      // O topo avisa quando muda (o evento fica só enquanto a tela está aberta).
-      const ouvir = () => { if (!elo.isConnected) { document.removeEventListener('cras-elo', ouvir); return; } desenhaElo(); };
-      document.addEventListener('cras-elo', ouvir);
-      desenhaElo();
-    }
+    el.querySelectorAll('input[name="euElo"]').forEach(r => {
+      r.onchange = () => { if ((r.value === 'sim') !== Topo.eloLigado()) Topo.toggleElo(); };
+    });
     q('#euEditar').onclick = () => q('#euEd').classList.toggle('hide');
     q('#euF').addEventListener('input', prev);
     q('#euR').addEventListener('input', prev);
-    q('#euSenha').onclick = () => Conta.trocarSenha();
     el.querySelectorAll('input[name="euModo"]').forEach(r => {
       r.onchange = async () => {
         const rap = r.value === 'rapido';

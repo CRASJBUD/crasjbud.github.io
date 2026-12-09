@@ -103,13 +103,28 @@ const Login = (() => {
 
   async function sair() {
     Sessao.parar();
+    // 08/12: o cronômetro do ICOM é de quem saiu; a próxima conta não herda (só no "Sair";
+    // se a sessão venceu, é a mesma pessoa que volta e o cronômetro continua).
+    try { sessionStorage.removeItem('cras_icom'); } catch (e) { }
     ocupado(true, false);
     await BD.sair();
     ocupado(false, false);
     voltaLogin('Você saiu do sistema.', 'info');
   }
 
+  // 08/12 (Irving: "se trocar de uma conta psico para um adm rápido, aparecem informações dos
+  // pareceres no histórico; ao atualizar a página sumiu"): cada tela guarda o que já buscou
+  // (listas, histórico…) na memória da página, e isso sobrava para a conta seguinte. Agora, se
+  // alguém já tinha entrado nesta página, sair recarrega a página inteira (memória limpa) e o
+  // aviso ("Você saiu do sistema", "sessão venceu"…) aparece depois de recarregar.
+  let jaEntrou = false;
+  const CHAVE_MSG = 'cras_login_msg';
   function voltaLogin(m, tipo) {
+    if (jaEntrou) {
+      try { sessionStorage.setItem(CHAVE_MSG, JSON.stringify({ m: m || '', tipo: tipo || '' })); } catch (e) { }
+      location.reload();
+      return;
+    }
     ctx = null;
     if (typeof Fila !== 'undefined') Fila.parar();
     if (typeof Topo !== 'undefined') Topo.menuFecha();
@@ -195,6 +210,7 @@ const Login = (() => {
     const u = ctx.usuario;
     $('telaLogin').classList.add('hide');
     $('telaApp').classList.remove('hide');
+    jaEntrou = true;
     App.abrir(ctx);
     if (typeof Topo !== 'undefined') { Topo.desenhaConta(u); Topo.iniciar(); }
     if (typeof Fila !== 'undefined') Fila.iniciar();
@@ -220,6 +236,10 @@ const Login = (() => {
     $('versao').textContent = 'versão ' + (typeof Sobre !== 'undefined' ? Sobre.NOME_VERSAO : CFG.VERSAO);
     $('versao').title = 'Versão da tela: ' + CFG.VERSAO;
     aplicaTema(Tema.atual());
+    // O aviso que ficou guardado ao sair (a página recarregou: ver voltaLogin).
+    let guardado = null;
+    try { guardado = JSON.parse(sessionStorage.getItem(CHAVE_MSG) || 'null'); sessionStorage.removeItem(CHAVE_MSG); } catch (e) { }
+    if (guardado && guardado.m) msg('mEntrar', guardado.m, guardado.tipo);
 
     $('fEntrar').addEventListener('submit', aoEntrar);
     $('fTrocar').addEventListener('submit', aoTrocar);

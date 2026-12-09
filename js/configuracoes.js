@@ -182,26 +182,59 @@ const Configuracoes = (() => {
 
   // Log (só leitura). "Só erros" = ações que começam com ERRO_ (tela, ajudante, cópia para a planilha).
   // Por que só 200: o log cresce todo dia; para ver mais antigo, o Adm consulta no Supabase (Table Editor → log).
+  // 08/12 (Irving: "filtros nos logs"): além do "Só erros", dá para filtrar por texto (procura
+  // na ação, no alvo, no detalhe e no login), pelo começo da ação (ex.: PLANILHA, UNI, LOGIN),
+  // pela pessoa (login) e pelo período. Continua trazendo no máximo 200 linhas, as mais novas.
+  const logF = { q: '', acao: '', login: '', de: '', ate: '' };
+  // Tira do texto o que tem significado no filtro do banco (vírgula, parênteses, % e *).
+  const limpaF = v => String(v || '').replace(/[,()%*\\]/g, ' ').trim();
   async function carregarLog() {
     const r = await App.tarefa(async () => {
       let q = BD.cli.from('log').select('em, login, acao, alvo, detalhe').order('em', { ascending: false }).limit(200);
       if (soErros) q = q.like('acao', 'ERRO%');
+      const t = limpaF(logF.q), ac = limpaF(logF.acao).toUpperCase(), lg = limpaF(logF.login);
+      if (t) q = q.or('acao.ilike.*' + t + '*,alvo.ilike.*' + t + '*,detalhe.ilike.*' + t + '*,login.ilike.*' + t + '*');
+      if (ac) q = q.ilike('acao', ac + '%');
+      if (lg) q = q.ilike('login', '%' + lg + '%');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(logF.de)) q = q.gte('em', logF.de + 'T00:00:00-03:00');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(logF.ate)) q = q.lte('em', logF.ate + 'T23:59:59.999-03:00');
       const { data, error } = await q;
       if (error) throw BD.traduz(error);
       return data;
     });
     if (!r || parte !== 'log') return;
     const quando = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('pt-BR'); };
+    const temFiltro = soErros || logF.q || logF.acao || logF.login || logF.de || logF.ate;
     el.querySelector('#cLista').innerHTML =
-      '<div class="row" style="margin:8px 0"><label class="cb"><input type="checkbox" id="cErros"' + (soErros ? ' checked' : '') + '> Só erros</label>' +
-      '<span class="cresce"></span><button type="button" class="sec sm" id="cAtual">↻ Atualizar</button></div>' +
+      '<div class="logF">' +
+        '<input id="lfQ" placeholder="Procurar (ação, detalhe, alvo, login)" value="' + e(logF.q) + '">' +
+        '<input id="lfAcao" placeholder="Ação começa com (ex.: PLANILHA)" value="' + e(logF.acao) + '">' +
+        '<input id="lfLogin" placeholder="Login" value="' + e(logF.login) + '">' +
+        '<label>De <input id="lfDe" type="date" value="' + e(logF.de) + '"></label>' +
+        '<label>Até <input id="lfAte" type="date" value="' + e(logF.ate) + '"></label>' +
+      '</div>' +
+      '<div class="row" style="margin:4px 0 8px;gap:8px;flex-wrap:wrap"><label class="cb"><input type="checkbox" id="cErros"' + (soErros ? ' checked' : '') + '> Só erros</label>' +
+        '<button type="button" class="sm" id="lfIr">Filtrar</button>' +
+        (temFiltro ? '<button type="button" class="sec sm" id="lfLimpa">Limpar filtros</button>' : '') +
+        '<span class="cresce"></span><span class="sub">' + r.length + (r.length >= 200 ? ' (as 200 mais novas)' : '') + ' linha(s)</span>' +
+        '<button type="button" class="sec sm" id="cAtual">↻ Atualizar</button></div>' +
       (r.length ? r.map(x => '<div class="lin"><div class="txt"><b>' + e(x.acao) + '</b>' +
         (/^ERRO/.test(x.acao) ? ' <span class="tg vm">erro</span>' : '') +
         '<small>' + e(quando(x.em)) + ' · ' + e(x.login || '—') + (x.alvo ? ' · ' + e(x.alvo) : '') + '</small>' +
         (x.detalhe ? '<div class="dica" style="white-space:pre-wrap;word-break:break-word">' + e(x.detalhe) + '</div>' : '') +
-        '</div></div>').join('') : '<p class="mut">' + (soErros ? 'Nenhum erro registrado.' : 'Log vazio.') + '</p>');
-    el.querySelector('#cErros').onchange = ev => { soErros = ev.target.checked; carregarLog(); };
-    el.querySelector('#cAtual').onclick = carregarLog;
+        '</div></div>').join('') : '<p class="mut">' + (temFiltro ? 'Nada encontrado com esses filtros.' : 'Log vazio.') + '</p>');
+    const q = s => el.querySelector(s);
+    const filtrar = () => {
+      logF.q = q('#lfQ').value.trim(); logF.acao = q('#lfAcao').value.trim(); logF.login = q('#lfLogin').value.trim();
+      logF.de = q('#lfDe').value; logF.ate = q('#lfAte').value;
+      carregarLog();
+    };
+    q('#lfIr').onclick = filtrar;
+    ['#lfQ', '#lfAcao', '#lfLogin'].forEach(s => q(s).addEventListener('keydown', ev => { if (ev.key === 'Enter') filtrar(); }));
+    ['#lfDe', '#lfAte'].forEach(s => q(s).addEventListener('change', filtrar));
+    if (q('#lfLimpa')) q('#lfLimpa').onclick = () => { Object.keys(logF).forEach(k => { logF[k] = ''; }); soErros = false; carregarLog(); };
+    q('#cErros').onchange = ev => { soErros = ev.target.checked; filtrar(); };
+    q('#cAtual').onclick = carregarLog;
   }
 
   // =====================================================================================
