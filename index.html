@@ -24,6 +24,8 @@
 <link rel="stylesheet" href="css/unipessoal.css">
 <link rel="stylesheet" href="css/documentos.css">
 <link rel="stylesheet" href="css/telas9.css">
+<!-- 09/12: o app "Fim do dia" (fim-do-dia.js): o modo enxuto e o cartão dele -->
+<link rel="stylesheet" href="css/fim-do-dia.css">
 <!-- Aplica o tema guardado ANTES de desenhar a página (senão pisca o tema claro). A chave vira a classe do tema. -->
 <script>try { var t = localStorage.getItem('cras_tema'); var m = {escuro:'dark',noite:'t-noite',dracula:'t-dracula',latte:'t-latte',descanso:'t-descanso',sepia:'t-latte',rose:'t-latte'}; document.documentElement.className = m[t] || ''; } catch (e) {}</script>
 </head>
@@ -126,6 +128,12 @@
       <!-- Links úteis (corrente): a lista vem do banco (links.js) -->
       <button id="bLinks" class="hbtn" type="button" title="Links úteis" aria-label="Links úteis">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+      </button>
+      <!-- 09/12: o app "Fim do dia" (fim-do-dia.js). Fora do modo: liga o Fim do dia. Dentro: volta
+           para o sistema completo (ou para a tela do Fim do dia, se a pessoa abriu outra tela). -->
+      <button id="bModo" class="hbtn" type="button" title="Fim do dia" aria-label="Fim do dia">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <span class="bmTxt">Fim do dia</span>
       </button>
       <button id="bConta" class="hbtn" title="Conta">
         <svg class="ico u" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -249,6 +257,8 @@
 <script src="js/links.js"></script>
 <script src="js/sobre.js"></script>
 <script src="js/pendencias.js"></script>
+<!-- 09/12: o app "Fim do dia" (precisa do App, do Dia, do Reuniao e do Documentos, que vêm antes) -->
+<script src="js/fim-do-dia.js"></script>
 <script src="js/tema.js"></script>
 <script src="js/topo.js"></script>
 <script src="js/login.js"></script>
