@@ -19,7 +19,8 @@ const Configuracoes = (() => {
   // que roda uma vez pelo editor do ajudante (ajImportarHistoricoAntigo). Depois de
   // importado, não há o que mexer: escondidos, a tela fica mais limpa. Se um dia precisar,
   // eles continuam no banco (Supabase → Table Editor → config).
-  const CFG_OCULTAS = ['ID_LEGADO', 'ABA_LEGADO', 'LEGADO_COL_CPF', 'LEGADO_PRIMEIRA'];
+  // REVISAO_LISTA_LIGADA (09/12) é mexido pela parte "Lista de revisão", com botão próprio.
+  const CFG_OCULTAS = ['ID_LEGADO', 'ABA_LEGADO', 'LEGADO_COL_CPF', 'LEGADO_PRIMEIRA', 'REVISAO_LISTA_LIGADA'];
 
   // Cada parte: nome do botão, explicação de uma linha, tabela, ordem, como mostrar a linha
   // e os campos da janela. Os nomes falam do que a pessoa vê no dia a dia (revisão 05/12:
@@ -99,7 +100,9 @@ const Configuracoes = (() => {
     // Log: só leitura. Mostra as últimas 200 linhas (o que cada um fez + os erros ERRO_TELA, ERRO_AJUDANTE, ERRO_COPIA…).
     log: { rot: 'Registro de ações', desc: 'O que cada pessoa fez no sistema e os erros, do mais novo para o mais antigo. Só leitura.' },
     // Parte 13: quanto os gatilhos do ajudante gastaram da cota do Google (90 min/dia). Só leitura.
-    uso: { rot: 'Gasto dos gatilhos', desc: 'Quanto tempo os gatilhos do ajudante gastaram por dia. A conta do Google dá 90 minutos por dia; passou disso, as cópias automáticas param até a cota renovar. Só leitura.' }
+    uso: { rot: 'Gasto dos gatilhos', desc: 'Quanto tempo os gatilhos do ajudante gastaram por dia. A conta do Google dá 90 minutos por dia; passou disso, as cópias automáticas param até a cota renovar. Só leitura.' },
+    // 09/12: a lista de revisão cadastral (sql/42), importada uma vez e limpa quando acabar.
+    revl: { rot: 'Lista de revisão', desc: 'A lista de revisão cadastral (famílias não unipessoais). Importe uma vez colando a planilha ou escolhendo o arquivo; o alerta aparece pelo CPF do RF. Quando acabar, esconda ou limpe.' }
   };
   let soErros = false;
   const abertos = {};   // grupos de ajustes abertos (nome do grupo → true)
@@ -126,11 +129,12 @@ const Configuracoes = (() => {
     const p = PARTES[parte];
     el.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === parte));
     // Ajustes novos entram pelo SQL (cada chave é usada por algum código), então não há "+ Novo" ali.
-    el.querySelector('#cNovo').classList.toggle('hide', parte === 'cfg' || parte === 'log' || parte === 'uso');
+    el.querySelector('#cNovo').classList.toggle('hide', parte === 'cfg' || parte === 'log' || parte === 'uso' || parte === 'revl');
     el.querySelector('#cNovo').textContent = p.novoRot || '+ Novo';
     el.querySelector('#cDesc').textContent = p.desc || '';
     if (parte === 'log') return carregarLog();
     if (parte === 'uso') return carregarUso();
+    if (parte === 'revl') return carregarRevLista();
     const r = await App.tarefa(async () => {
       let q = BD.cli.from(p.tabela).select('*');
       if (parte === 'cfg') q = q.order('grupo').order('chave');
@@ -298,6 +302,215 @@ const Configuracoes = (() => {
   }
 
   // =====================================================================================
+  // LISTA DE REVISÃO CADASTRAL (09/12, sql/42)
+  // Irving: "importar uma única vez e uma configuração para limpar". A planilha chega com
+  // ~45 colunas (PUBLICO, COD FAMILIAR, NOME RF, NIS RF, CPF RF, ..., LIMITE_BLOQ_PBF,
+  // LIMITE_CANC_PBF ...). A tela lê o texto colado (do Excel/Sheets sai separado por TAB)
+  // ou o arquivo .txt/.tsv/.csv, acha as colunas PELO TÍTULO (se faltar título, usa a
+  // posição: A, E, Z e AA) e manda ao banco de 500 em 500. Os dados não passam pelo GitHub
+  // nem pelo ajudante: vão do navegador do Adm direto para o banco.
+  // =====================================================================================
+  const RL_LOTE = 500;
+  /** Título da coluna sem acento, maiúsculo, "_" e espaços repetidos viram um espaço. */
+  function rlNorm(s) {
+    return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[_\s]+/g, ' ').trim().toUpperCase();
+  }
+  /** Separa o texto em linhas e células, respeitando aspas (célula com TAB ou quebra de linha). */
+  function rlCelulas(txt, sep) {
+    const linhas = [];
+    let lin = [], cel = '', aspas = false;
+    for (let i = 0; i < txt.length; i++) {
+      const ch = txt[i];
+      if (aspas) {
+        if (ch === '"') { if (txt[i + 1] === '"') { cel += '"'; i++; } else aspas = false; }
+        else cel += ch;
+      } else if (ch === '"' && cel === '') aspas = true;
+      else if (ch === sep) { lin.push(cel); cel = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && txt[i + 1] === '\n') i++;
+        lin.push(cel); linhas.push(lin); lin = []; cel = '';
+      } else cel += ch;
+    }
+    if (cel !== '' || lin.length) { lin.push(cel); linhas.push(lin); }
+    return linhas.filter(l => l.some(c => String(c).trim() !== ''));
+  }
+  /** Data em dd/mm/aaaa: aceita dd/mm/aaaa, aaaa-mm-dd e o número de série do Excel. Texto
+   *  que não é data fica como veio (a planilha às vezes traz "SEM DATA" etc.). */
+  function rlData(v) {
+    const t = String(v == null ? '' : v).trim();
+    let m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t);
+    if (m) return m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + (m[3].length === 2 ? '20' + m[3] : m[3]);
+    m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+    if (m) return m[3] + '/' + m[2] + '/' + m[1];
+    if (/^\d{5}$/.test(t) && +t > 20000 && +t < 80000) {
+      const d = new Date(Date.UTC(1899, 11, 30) + (+t) * 86400000);
+      return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear();
+    }
+    return t;
+  }
+  const rlDig = v => String(v == null ? '' : v).replace(/\D/g, '');
+  /** Números que o Excel encurta (tira o zero da frente): volta para o tamanho certo. */
+  function rlPad(v, n, min) { const d = rlDig(v); return d && d.length >= min && d.length < n ? d.padStart(n, '0') : d; }
+  function rlTel(ddd, tel) {
+    const d = rlDig(ddd).slice(-2), t = rlDig(tel);
+    if (t.length < 8) return '';
+    const n = (t.length >= 10 ? t : d + t).slice(-11);
+    return n.length === 11 ? n.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3')
+      : n.length === 10 ? n.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3') : t;
+  }
+  /** Lê o texto colado/arquivo. Devolve { itens, linhas, semCpf, comTitulo, sep }. */
+  function rlLer(txt) {
+    txt = String(txt || '').replace(/^\uFEFF/, '');
+    const l1 = (txt.split(/\r?\n/).find(x => x.trim()) || '');
+    const sep = l1.indexOf('\t') >= 0 ? '\t' : (l1.split(';').length > l1.split(',').length ? ';' : ',');
+    const L = rlCelulas(txt, sep);
+    // A linha de títulos: uma das 5 primeiras com "CPF RF".
+    let iCab = -1;
+    for (let i = 0; i < Math.min(5, L.length); i++) if (L[i].some(c => rlNorm(c) === 'CPF RF')) { iCab = i; break; }
+    const cab = iCab >= 0 ? L[iCab].map(rlNorm) : [];
+    const col = (nome, pos) => { const i = cab.indexOf(nome); return i >= 0 ? i : (iCab >= 0 && nome !== 'PUBLICO' && nome !== 'CPF RF' && nome !== 'LIMITE BLOQ PBF' && nome !== 'LIMITE CANC PBF' ? -1 : pos); };
+    const C = {
+      pub: col('PUBLICO', 0), cod: col('COD FAMILIAR', 1), nome: col('NOME RF', 2), nis: col('NIS RF', 3), cpf: col('CPF RF', 4),
+      bairro: col('BAIRRO', 8), tipo: col('TIPO', 9), titulo: col('TITULO', 10), logr: col('LOGRADOURO', 11), num: col('NUMERO', 12),
+      comp1: col('COMPLEMENTO1', 13), comp2: col('COMPLEMENTO2', 14), cep: col('CEP', 15),
+      ddd: col('DDD', 20), tel: col('TEL 1', 21), bloq: col('LIMITE BLOQ PBF', 25), canc: col('LIMITE CANC PBF', 26)
+    };
+    const titulos = iCab >= 0 ? L[iCab].map(x => String(x).trim()) : [];
+    const por = {};
+    let semCpf = 0, repetidos = 0, doisCpfs = 0;
+    L.slice(iCab + 1).forEach(r => {
+      const g = i => (i >= 0 && r[i] != null ? String(r[i]).trim() : '');
+      // Irving (09/12): "tem até 2 CPFs". Uma célula com dois CPFs vira duas linhas da lista
+      // (o alerta acha pelos dois); o 2º não é o RF, então não entra na base de pessoas.
+      const bruto = g(C.cpf);
+      let cpfs = rlDig(bruto).length <= 11 ? [rlPad(bruto, 11, 9)]
+        : (bruto.match(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g) || []).map(rlDig);
+      cpfs = cpfs.filter(c => c.length === 11);
+      if (!cpfs.length) { semCpf++; return; }
+      if (cpfs.length > 1) doisCpfs++;
+      cpfs.forEach((cpf, ordem) => {
+      if (por[cpf]) repetidos++;
+      const dados = {};
+      titulos.forEach((tt, i) => { if (tt && g(i)) dados[tt] = g(i); });
+      const rua = [g(C.tipo), g(C.titulo), g(C.logr)].filter(Boolean).join(' ');
+      const cep = rlPad(g(C.cep), 8, 7);
+      por[cpf] = {
+        cpf: cpf, publico: g(C.pub), cod: rlPad(g(C.cod), 11, 8), nome: g(C.nome), nis: rlPad(g(C.nis), 11, 9),
+        bloq: rlData(g(C.bloq)), canc: rlData(g(C.canc)), dados: dados,
+        pessoa: {
+          tel: rlTel(g(C.ddd), g(C.tel)), rua: rua, num: g(C.num), comp: [g(C.comp1), g(C.comp2)].filter(Boolean).join(' '),
+          bairro: g(C.bairro), cep: cep.length === 8 ? cep.slice(0, 5) + '-' + cep.slice(5) : ''
+        }
+      };
+      if (ordem > 0) por[cpf].soLista = true;
+      });
+    });
+    const itens = Object.keys(por).map(k => por[k]);
+    return { itens: itens, linhas: L.length - (iCab + 1), semCpf: semCpf, repetidos: repetidos, doisCpfs: doisCpfs, comTitulo: iCab >= 0, sep: sep };
+  }
+  /** Arquivo → texto. Tenta UTF-8; se não for, lê como Windows-1252 (o "Salvar como" do Excel). */
+  async function rlArquivo(f) {
+    const buf = await f.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (_) { return new TextDecoder('windows-1252').decode(buf); }
+  }
+
+  let rlLido = null;   // o que foi lido e ainda não enviado
+  async function carregarRevLista() {
+    const r = await App.tarefa(() => BD.rpc('revisao_lista_resumo', {}));
+    if (!r || parte !== 'revl') return;
+    const L = el.querySelector('#cLista');
+    if (r.total > 0) {
+      L.innerHTML =
+        '<div class="lin"><div class="txt"><b>' + r.total.toLocaleString('pt-BR') + ' família(s) na lista</b>' +
+        '<small>importada em ' + e(r.importadoEm || '—') + ' · ' + r.dispensados.toLocaleString('pt-BR') + ' dispensada(s) no atendimento</small>' +
+        '<div>' + (r.ligada ? '<span class="tg vd">alerta aparecendo</span>' : '<span class="tg vm">alerta escondido de todos</span>') + '</div></div></div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">' +
+          '<button type="button" class="sec" id="rlLiga">' + (r.ligada ? 'Esconder o alerta de todos' : 'Mostrar o alerta de novo') + '</button>' +
+          '<button type="button" class="dang" id="rlLimpa">Limpar a lista</button></div>' +
+        '<p class="dica">Esconder: a lista fica guardada, só o alerta some (dá para mostrar de novo). Limpar: apaga a lista inteira. ' +
+        'As pessoas que a importação acrescentou à base de pessoas continuam lá. Para importar outra lista, limpe primeiro.</p>';
+      L.querySelector('#rlLiga').onclick = async () => {
+        const ok = await App.tarefa(() => BD.rpc('revisao_lista_ligar', { p_liga: !r.ligada }), r.ligada ? 'Alerta escondido.' : 'Alerta aparecendo de novo.');
+        if (ok != null) carregarRevLista();
+      };
+      L.querySelector('#rlLimpa').onclick = async () => {
+        if (!(await App.confirmar('Apagar a lista de revisão inteira (' + r.total.toLocaleString('pt-BR') + ' famílias)? Não tem volta: para ter de novo, só importando outra vez.', 'Apagar a lista', true))) return;
+        const n = await App.tarefa(() => BD.rpc('revisao_lista_limpar', {}));
+        if (n != null) { App.aviso(n.toLocaleString('pt-BR') + ' linha(s) apagada(s).', 'ok'); carregarRevLista(); }
+      };
+      return;
+    }
+    rlLido = null;
+    L.innerHTML =
+      '<p class="sub" style="margin:6px 0">Nenhuma lista importada. Abra a planilha, selecione tudo (com a linha dos títulos), copie e cole aqui; ou escolha o arquivo salvo como .txt/.tsv/.csv.</p>' +
+      '<input type="file" id="rlArq" accept=".txt,.tsv,.csv,text/plain,text/csv">' +
+      '<textarea id="rlTxt" rows="6" style="width:100%;margin-top:8px;font-family:monospace;font-size:12px" placeholder="Cole aqui a planilha (com a linha PUBLICO, COD FAMILIAR, NOME RF, ... CPF RF ...)"></textarea>' +
+      '<div id="rlPrev" class="sub" style="margin:6px 0"></div>' +
+      '<label class="cb" style="margin:8px 0"><input type="checkbox" id="rlPes" checked> Também alimentar a base de pessoas com o RF de cada família</label>' +
+      '<p class="dica" style="margin-top:0">Só entra quem AINDA NÃO está na base (com nome, NIS, telefone, endereço, CEP e código familiar). ' +
+      'CPF que já está na base é ignorado: o que veio dos formulários não muda. Limpar a lista depois não tira essas pessoas.</p>' +
+      '<div class="row" style="gap:8px;margin-top:8px"><button type="button" id="rlIr" disabled>Importar</button><span class="sub" id="rlProg"></span></div>';
+    const prev = () => {
+      const p = L.querySelector('#rlPrev'), b = L.querySelector('#rlIr');
+      if (!rlLido || !rlLido.itens.length) {
+        p.innerHTML = rlLido ? '<span style="color:var(--err)">Não achei nenhum CPF RF válido. Confira se copiou a coluna CPF RF (com a linha dos títulos).</span>' : '';
+        b.disabled = true; return;
+      }
+      const x = rlLido.itens[0];
+      p.innerHTML = '<b>' + rlLido.itens.length.toLocaleString('pt-BR') + ' família(s)</b> com CPF RF' +
+        (rlLido.semCpf ? ' · ' + rlLido.semCpf + ' linha(s) sem CPF válido (ficam de fora)' : '') +
+        (rlLido.doisCpfs ? ' · ' + rlLido.doisCpfs + ' linha(s) com 2 CPFs (os dois entram na lista)' : '') +
+        (rlLido.repetidos ? ' · ' + rlLido.repetidos + ' CPF(s) repetido(s) (fica a última linha)' : '') +
+        (rlLido.comTitulo ? '' : ' · <span style="color:var(--err)">sem a linha dos títulos: usei a posição das colunas (A, E, Z, AA)</span>') +
+        '<br>Confira a 1ª: Público <b>' + e(x.publico || '—') + '</b> · Bloqueio <b>' + e(x.bloq || '—') + '</b> · Cancelamento <b>' + e(x.canc || '—') + '</b>';
+      b.disabled = false;
+    };
+    L.querySelector('#rlTxt').oninput = ev => { rlLido = ev.target.value.trim() ? rlLer(ev.target.value) : null; prev(); };
+    L.querySelector('#rlArq').onchange = async ev => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      if (/\.xlsx?$/i.test(f.name)) { App.aviso('Arquivo do Excel não dá: salve como "Texto (separado por tabulações)" ou copie e cole.', 'err'); return; }
+      try { rlLido = rlLer(await rlArquivo(f)); L.querySelector('#rlTxt').value = ''; prev(); }
+      catch (err) { App.aviso('Não consegui ler o arquivo: ' + ((err && err.message) || err), 'err'); }
+    };
+    L.querySelector('#rlIr').onclick = () => rlImportar(L);
+  }
+
+  async function rlImportar(L) {
+    if (!rlLido || !rlLido.itens.length) return;
+    const itens = rlLido.itens, pes = L.querySelector('#rlPes').checked;
+    if (!(await App.confirmar('Importar ' + itens.length.toLocaleString('pt-BR') + ' família(s) para a lista de revisão' +
+      (pes ? ' e alimentar a base de pessoas' : '') + '?', 'Importar'))) return;
+    const prog = L.querySelector('#rlProg'), b = L.querySelector('#rlIr');
+    b.disabled = true;
+    const solta = App.bloquear('Importando a lista de revisão…');
+    const tot = { gravados: 0, ignorados: 0, pessoasNovas: 0, pessoasJaNaBase: 0 };
+    let i = 0;
+    try {
+      for (; i < itens.length; i += RL_LOTE) {
+        prog.textContent = 'Enviando ' + Math.min(i + RL_LOTE, itens.length).toLocaleString('pt-BR') + ' de ' + itens.length.toLocaleString('pt-BR') + '…';
+        const r = await BD.rpc('revisao_lista_importar', { p_itens: itens.slice(i, i + RL_LOTE), p_pessoas: pes });
+        Object.keys(tot).forEach(k => { tot[k] += (r && r[k]) || 0; });
+      }
+      try { await BD.rpc('revisao_lista_importou', { p_total: tot.gravados, p_pessoas: pes }); } catch (_) { /* só o log */ }
+      solta();
+      App.aviso('Lista importada: ' + tot.gravados.toLocaleString('pt-BR') + ' família(s)' +
+        (pes ? ' · ' + tot.pessoasNovas.toLocaleString('pt-BR') + ' pessoa(s) nova(s) na base; ' + tot.pessoasJaNaBase.toLocaleString('pt-BR') + ' já estavam (não mexi)' : '') + '.', 'ok');
+      rlLido = null;
+      carregarRevLista();
+    } catch (err) {
+      solta();
+      b.disabled = false;
+      // Parou no meio: o que já foi fica, e mandar de novo não duplica (o banco troca pelo CPF).
+      prog.textContent = 'Parou em ' + i.toLocaleString('pt-BR') + ' de ' + itens.length.toLocaleString('pt-BR') + '. Clique Importar de novo (o que já foi não duplica).';
+      App.aviso((err && err.message) ? err.message : String(err), 'err');
+      App.logErro('revisao_lista:importar', (err && err.message) ? err.message : String(err));
+    }
+  }
+
+  // =====================================================================================
   // Ajustes que são ID/link (modelos, planilhas, pasta) ou nome de aba
   // =====================================================================================
   /** doc = modelo do Docs · planilha = ID de planilha · pasta = pasta do Drive · aba · curto · outro. */
@@ -451,5 +664,5 @@ const Configuracoes = (() => {
 
   // menu: false = fora da barra de abas; abre pelo menu da conta → Configurações (como hoje).
   App.registrar({ id: 'config', titulo: 'Configurações', pode: u => u.adm, abrir: abrir, menu: false });
-  return { carregar };
+  return { carregar, _rlLer: rlLer, _rlData: rlData };
 })();

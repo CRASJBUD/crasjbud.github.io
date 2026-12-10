@@ -9,6 +9,9 @@
    da planilha DSF CONCLUÍDO com o mesmo nome (`dsf_historico`, sql/35).
    Os alertas NUNCA bloqueiam nada: se a consulta falhar, o erro aparece DENTRO do bloco
    e o atendimento segue.
+   09/12/2026: a LISTA DE REVISÃO CADASTRAL (importada uma vez pelo Adm, sql/42) vem de
+   `revisao_lista_cpf`, junto com o `alertas_cpf`, e fica em `d.rl`. Se ela falhar (ou o
+   sql/42 ainda não rodou), o resto dos alertas aparece normal, só sem ela.
    ===================================================================================== */
 const Alertas = (() => {
   const e = App.esc;
@@ -89,7 +92,10 @@ const Alertas = (() => {
     if (!forcar && pedidos[k]) return pedidos[k];
     const my = (seq[k] = (seq[k] || 0) + 1);
     if (atual.key === k) { atual.buscando = true; atual.buscado = Date.now(); desenha(); }
-    const p = BD.rpc('alertas_cpf', { p_cpf: c || '', p_nome: String(nome || '') }).then(d => {
+    // A lista de revisão vai junto; erro nela vira "sem lista" (nunca estraga os alertas).
+    const rl = c && c.length === 11 ? BD.rpc('revisao_lista_cpf', { p_cpf: c }).catch(() => null) : Promise.resolve(null);
+    const p = Promise.all([BD.rpc('alertas_cpf', { p_cpf: c || '', p_nome: String(nome || '') }), rl]).then(([d0, r]) => {
+      const d = Object.assign({}, d0 || {}, { rl: r || null });
       if (seq[k] !== my) return d;   // resposta de um pedido antigo: só ignora
       cache[k] = { d: d, t: Date.now() };
       if (atual.key === k) { atual.d = d; atual.buscando = false; atual.erro = ''; desenha(); }
@@ -132,6 +138,7 @@ const Alertas = (() => {
     if (d.semCpf) p.push('sem CPF');
     else if ((d.uni || []).length) (d.uni || []).slice(0, 3).forEach(x => p.push(stt(x)));
     if (d.rev) p.push(revTg(d.rev));
+    if (d.rl && !d.rl.dispensado) p.push(rlTg(d.rl));
     const cf = (d.suas || []).filter(x => x.correspondencia === 'CONFIRMADA');
     const ps = (d.suas || []).filter(x => x.correspondencia === 'POSSIVEL');
     if (cf.length) p.push('<span class="suas">SUAS: ' + e(cf[0].situacao || 'sem situação') + '</span>');
@@ -166,6 +173,7 @@ const Alertas = (() => {
       if (!d.rev) nada.push('Revisão');
     }
     if (d.rev) achados.push(revHtml(d.rev));
+    if (d.rl && !d.rl.dispensado) achados.push(rlHtml(d.rl));
     if (d.cond) achados.push(condHtml(d.cond));
     else nada.push('Condicionalidade');
     const su = d.suas || [];
@@ -178,6 +186,12 @@ const Alertas = (() => {
     if (nada.length) {
       h += '<div class="alNada" title="Consultado nas planilhas da equipe, sem registro">' +
         nada.map(n => '<span>✓ ' + e(n) + ': nada</span>').join('') + '</div>';
+    }
+    // Dispensado: uma linha pequena, com o "desfazer" (alguém pode ter clicado errado).
+    if (d.rl && d.rl.dispensado) {
+      h += '<div class="alNada"><span>Lista de revisão: dispensado' + (d.rl.dispPor ? ' por ' + e(d.rl.dispPor) : '') +
+        (d.rl.dispEm ? ' em ' + e(d.rl.dispEm) : '') +
+        ' · <button type="button" class="lnk sm" onclick="Alertas.rlDispensar(this, true)">desfazer</button></span></div>';
     }
     return h;
   }
@@ -197,6 +211,44 @@ const Alertas = (() => {
       ' · Público ' + e(r.pub) + (r.bloq ? ' · bloqueio em ' + e(r.bloq) : '') + '</span><span>' +
       (r.status ? 'status: ' + e(r.status) : 'sem status') + ' · aba REVISÃO</span></div>';
   }
+  // ---------- LISTA DE REVISÃO CADASTRAL (sql/42) ----------
+  // Público (coluna A), limite de bloqueio (Z) e de cancelamento (AA). A lista só traz
+  // famílias que NÃO são unipessoais. "Dispensar" esconde o alerta desta pessoa para todos.
+  function rlTg(r) {
+    return '<span class="tg am" title="Lista de revisão cadastral' + (r.pub ? ' · Público ' + e(r.pub) : '') +
+      (r.bloq ? ' · bloqueio ' + e(r.bloq) : '') + (r.canc ? ' · cancelamento ' + e(r.canc) : '') + '">LISTA REVISÃO' +
+      (r.pub ? ' · ' + e(r.pub) : '') + '</span>';
+  }
+  function rlHtml(r) {
+    return '<div class="al laranja" style="flex-wrap:wrap;align-items:center"><span>REVISÃO CADASTRAL (lista)' +
+      (r.pub ? ' · Público ' + e(r.pub) : '') + '</span><span class="alOnde">' +
+      'Bloqueio: ' + e(r.bloq || '—') + ' · Cancelamento: ' + e(r.canc || '—') +
+      ' <button type="button" class="sec sm" title="Esconde este alerta desta pessoa (para todos). Dá para desfazer." ' +
+      'onclick="Alertas.rlDispensar(this, false)">✓ Dispensar</button></span>' +
+      '<span style="flex-basis:100%;font-weight:500;font-size:12.5px;opacity:.95">Família não unipessoal' +
+      (r.nome ? ' · RF: ' + e(r.nome) : '') + (r.cod ? ' · Cód. familiar ' + e(r.cod) : '') + '</span></div>';
+  }
+  /** Dispensa (ou desfaz) o alerta da lista de revisão da pessoa aberta. */
+  async function rlDispensar(b, volta) {
+    const c = atual.cpf;
+    if (!c || c.length !== 11 || !atual.d || !atual.d.rl) return;
+    if (b) b.disabled = true;
+    try {
+      await BD.rpc('revisao_lista_dispensar', { p_cpf: c, p_volta: !!volta });
+      const u = (App.ctx() || {}).usuario || {};
+      const rl = Object.assign({}, atual.d.rl, volta
+        ? { dispensado: false, dispPor: null, dispEm: null }
+        : { dispensado: true, dispPor: u.nome || '', dispEm: new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) });
+      atual.d = Object.assign({}, atual.d, { rl: rl });
+      if (cache[atual.key]) cache[atual.key] = { d: atual.d, t: cache[atual.key].t };
+      desenha();
+      App.aviso(volta ? 'O alerta da lista de revisão voltou.' : 'Alerta da lista de revisão dispensado.', 'ok');
+    } catch (err) {
+      if (b && b.isConnected) b.disabled = false;
+      App.aviso((err && err.message) ? err.message : String(err), 'err');
+    }
+  }
+
   function condHtml(c) {
     return '<div class="alCond"><span><small>CONDICIONALIDADE</small>' +
       e(String(c.texto || '').replace(/^Condicionalidade\s*-\s*/, '')) + '</span>' +
@@ -513,6 +565,6 @@ const Alertas = (() => {
 
   return {
     abrir, daPessoa, historico, bloco, html, resumo, historicoBloco,
-    daFila, desenhaSelos, toggle, toggleHist, limparHistorico
+    daFila, desenhaSelos, toggle, toggleHist, limparHistorico, rlDispensar
   };
 })();
