@@ -241,7 +241,9 @@ const Alertas = (() => {
         : { dispensado: true, dispPor: u.nome || '', dispEm: new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) });
       atual.d = Object.assign({}, atual.d, { rl: rl });
       if (cache[atual.key]) cache[atual.key] = { d: atual.d, t: cache[atual.key].t };
+      filaDaPessoa(atual.key, atual.d);   // o selo do cartão some (ou volta) junto
       desenha();
+      desenhaSelos();
       App.aviso(volta ? 'O alerta da lista de revisão voltou.' : 'Alerta da lista de revisão dispensado.', 'ok');
     } catch (err) {
       if (b && b.isConnected) b.disabled = false;
@@ -486,7 +488,8 @@ const Alertas = (() => {
           tec: (cf[0] || {}).tecnico || '',
           tecP: (ps[0] || {}).tecnico || ''
         },
-        cond: d.cond ? (d.cond.texto || '') : ''
+        cond: d.cond ? (d.cond.texto || '') : '',
+        rl: d.rl && !d.rl.dispensado ? d.rl : null
       }
     };
   }
@@ -500,9 +503,14 @@ const Alertas = (() => {
     const lote = pend.slice(0, MAX_FILA);
     lote.forEach(x => { filaPedidos[x.id] = true; });
     const payload = lote.map(x => ({ k: String(x.id), nome: x.nome || '', cpf: x.cpf || '' }));
-    BD.rpc('alertas_fila', { p_itens: payload }).then(res => {
+    // 10/12 (Irving: "esse alerta poderia aparecer no card"): a lista de revisão (sql/43)
+    // vem junto. Se falhar (ou o sql/43 não rodou), os outros selos aparecem normais.
+    const rlP = BD.rpc('revisao_lista_fila', { p_itens: payload }).catch(() => null);
+    Promise.all([BD.rpc('alertas_fila', { p_itens: payload }), rlP]).then(([res, rl]) => {
       lote.forEach(x => {
-        const d = res && res[String(x.id)];
+        let d = res && res[String(x.id)];
+        const r = rl && rl[String(x.id)];
+        if (d || r) d = Object.assign({}, d || {}, { rl: r || null });
         if (d) fila[x.id] = { d: d, t: Date.now() };
       });
       desenhaSelos();
@@ -550,6 +558,7 @@ const Alertas = (() => {
       }
     }
     if (r.cond) s += '<span class="tg cond">' + e(r.cond) + '</span>';
+    if (r.rl) s += rlTg(r.rl);
     return s;
   }
 
