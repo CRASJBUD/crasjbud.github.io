@@ -417,6 +417,10 @@ const Configuracoes = (() => {
   }
 
   let rlLido = null;   // o que foi lido e ainda não enviado
+  // 10/12 (Irving: "onde apareceu quantas entraram na base de pessoas"): o resultado só
+  // aparecia no aviso de 3 s. Agora fica guardado neste computador e aparece no painel.
+  const RL_ULT = 'cras_revlista_ultima';
+  function rlUltima() { try { return JSON.parse(localStorage.getItem(RL_ULT) || 'null'); } catch (_) { return null; } }
   async function carregarRevLista() {
     const r = await App.tarefa(() => BD.rpc('revisao_lista_resumo', {}));
     if (!r || parte !== 'revl') return;
@@ -425,7 +429,12 @@ const Configuracoes = (() => {
       L.innerHTML =
         '<div class="lin"><div class="txt"><b>' + r.total.toLocaleString('pt-BR') + ' família(s) na lista</b>' +
         '<small>importada em ' + e(r.importadoEm || '—') + ' · ' + r.dispensados.toLocaleString('pt-BR') + ' dispensada(s) no atendimento</small>' +
-        '<div>' + (r.ligada ? '<span class="tg vd">alerta aparecendo</span>' : '<span class="tg vm">alerta escondido de todos</span>') + '</div></div></div>' +
+        '<div>' + (r.ligada ? '<span class="tg vd">alerta aparecendo</span>' : '<span class="tg vm">alerta escondido de todos</span>') + '</div>' +
+        (u => !u ? '' : '<div class="dica">Última importação (feita neste computador, em ' + e(u.em) + '): ' + Number(u.gravados).toLocaleString('pt-BR') + ' família(s)' +
+          (u.pes ? ' · base de pessoas: <b>' + Number(u.pessoasNovas).toLocaleString('pt-BR') + ' pessoa(s) nova(s)</b>, ' +
+            Number(u.pessoasJaNaBase).toLocaleString('pt-BR') + ' já estavam (não mexi)' : ' · sem mexer na base de pessoas') +
+          (u.ignorados ? ' · ' + Number(u.ignorados).toLocaleString('pt-BR') + ' com CPF inválido' : '') + '</div>')(rlUltima()) +
+        '</div></div>' +
         '<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">' +
           '<button type="button" class="sec" id="rlLiga">' + (r.ligada ? 'Esconder o alerta de todos' : 'Mostrar o alerta de novo') + '</button>' +
           '<button type="button" class="dang" id="rlLimpa">Limpar a lista</button></div>' +
@@ -495,9 +504,10 @@ const Configuracoes = (() => {
         Object.keys(tot).forEach(k => { tot[k] += (r && r[k]) || 0; });
       }
       try { await BD.rpc('revisao_lista_importou', { p_total: tot.gravados, p_pessoas: pes }); } catch (_) { /* só o log */ }
+      try { localStorage.setItem(RL_ULT, JSON.stringify(Object.assign({ pes: pes, em: new Date().toLocaleString('pt-BR') }, tot))); } catch (_) { /* sem espaço: só não guarda */ }
       solta();
       App.aviso('Lista importada: ' + tot.gravados.toLocaleString('pt-BR') + ' família(s)' +
-        (pes ? ' · ' + tot.pessoasNovas.toLocaleString('pt-BR') + ' pessoa(s) nova(s) na base; ' + tot.pessoasJaNaBase.toLocaleString('pt-BR') + ' já estavam (não mexi)' : '') + '.', 'ok');
+        (pes ? ' · ' + tot.pessoasNovas.toLocaleString('pt-BR') + ' pessoa(s) nova(s) na base; ' + tot.pessoasJaNaBase.toLocaleString('pt-BR') + ' já estavam (não mexi)' : '') + '. O resultado fica no painel.', 'ok');
       rlLido = null;
       carregarRevLista();
     } catch (err) {
