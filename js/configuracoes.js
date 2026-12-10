@@ -532,6 +532,9 @@ const Configuracoes = (() => {
     if (/^ABA_/.test(k)) return 'aba';
     // Coluna do CPF e primeira linha do histórico antigo: texto curto, pode ficar vazio (usa o padrão).
     if (k === 'LEGADO_COL_CPF' || k === 'LEGADO_PRIMEIRA') return 'curto';
+    // 10/12: o código do aparelho do WhatsApp (ex.: DF17-3D8A-BDF9). Texto curto, mostrado como
+    // está e pode ficar vazio (vazio = não conta o WhatsApp).
+    if (k === 'WHATS_APARELHO') return 'curto';
     return 'outro';
   }
   function cfgTexto(v) {
@@ -604,7 +607,9 @@ const Configuracoes = (() => {
           : t === 'aba' ? 'Nome exato da aba. Vazio = o padrão do sistema.'
             : t === 'curto' ? (x.chave === 'LEGADO_COL_CPF'
               ? 'Coluna do CPF na planilha (letra ou número). Vazio = C.'
-              : 'Primeira linha de dados da planilha. Vazio = 2.')
+              : x.chave === 'WHATS_APARELHO'
+                ? 'O código do aparelho como aparece na coluna B da aba Relatórios (ex.: DF17-3D8A-BDF9). Maiúsculas, minúsculas e espaços não importam.'
+                : 'Primeira linha de dados da planilha. Vazio = 2.')
               : 'Chave ' + x.chave + (x.publico ? ' · todos os usuários leem' : ' · só o Adm lê');
     return [{ k: 'valor', rot: cfgRotulo(x).nome, tipo: tipo, larg: 2, dica: dica }];
   }

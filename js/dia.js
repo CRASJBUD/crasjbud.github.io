@@ -3,8 +3,10 @@
    Finalizar dia.
    O cartão "Resumo do dia" é o do sistema original (Index.html antigo: rResumo,
    copiarResumo, salvaLig, finalizarDia), com a mesma cara e o mesmo fluxo:
-     • cinco quadros: Atendimentos (quem passou na lista do dia), Taps, Visitas, IPTU e
-       Ligações (o campo onde a equipe digita; salva ao sair do campo);
+     • seis quadros: Atendimentos (quem passou na lista do dia), Taps, Visitas, IPTU,
+       Ligações (o campo onde a equipe digita; salva ao sair do campo) e WhatsApp (10/12: os
+       contatos únicos do dia, que o ajudante lê da aba Relatórios da planilha do app; é o
+       último quadro, pedido do Irving);
      • "Copiar resumo": copia o texto que a equipe ENVIA todo dia (o mesmo texto do original);
      • "Finalizar dia" em vermelho, à direita.
    Embaixo vem a LISTA DO DIA (parte 5b), que é o segundo cartão do original (rDia,
@@ -76,14 +78,41 @@ const Dia = (() => {
     return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   }
 
-  /** O texto do "Copiar resumo" — IGUAL ao do sistema original (a equipe manda esse texto). */
+  /**
+   * O texto do "Copiar resumo" — o do sistema original (a equipe manda esse texto), com o
+   * WhatsApp na última linha (10/12, pedido do Irving). Sem número ainda = 0.
+   */
   function textoResumo(x, lig) {
     return '📋 Resumo do dia — ' + diaBr(x.dia) + '\n\n' +
       'Atendimentos: ' + (x.pessoas || 0) + '\n' +
       'Taps: ' + (x.taps || 0) + '\n' +
       'Visitas: ' + (x.visitas || 0) + '\n' +
       'IPTU: ' + (x.iptu || 0) + '\n' +
-      'Ligações: ' + (lig || 0);
+      'Ligações: ' + (lig || 0) + '\n' +
+      'WhatsApp: ' + (x.whatsapp || 0);
+  }
+
+  // =====================================================================================
+  // WHATSAPP (10/12): o número vem do banco (dia_resumo.whatsapp). Ao abrir o resumo de HOJE,
+  // a tela pede ao ajudante para ler a aba Relatórios da planilha do app e gravar o número
+  // ('whatsAtualizar', Whatsapp.gs), SEM esperar: o quadro aparece na hora com o número que
+  // já havia e é redesenhado quando a leitura chega. Uma vez por abertura da tela.
+  // =====================================================================================
+  let whPedido = false;   // já pediu nesta abertura da tela?
+
+  /** Texto do quadro: o número, ou "—" quando o ajudante ainda não achou a linha do dia. */
+  function whatsTxt(x) {
+    return x && x.whatsapp !== null && x.whatsapp !== undefined ? String(x.whatsapp) : '—';
+  }
+  /** Pede a leitura (só para hoje, uma vez). Erro aqui não aparece: o quadro fica como estava. */
+  function whatsPedir() {
+    if (whPedido || !r || !CFG.AJUDANTE_URL) return;
+    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    if (String(r.dia).slice(0, 10) !== hoje) return;
+    whPedido = true;
+    BD.ajudante('whatsAtualizar', {})
+      .then(res => { if (res && !res.pulou && el && $('resumo')) carregar(false); })
+      .catch(err => console.log('WhatsApp: ' + (err && err.message)));
   }
 
   // Copia para a área de transferência. Navegador antigo (ou sem permissão): o jeito velho,
@@ -112,6 +141,7 @@ const Dia = (() => {
     pend = null;
     lista = null;
     filtro = 'todos';
+    whPedido = false;
     el.innerHTML =
       '<div class="card" id="resumo"><p class="sub"><span class="spin"></span>Carregando o resumo…</p></div>' +
       '<div id="diaL"><div class="card"><p class="sub"><span class="spin"></span>Carregando a lista do dia…</p></div></div>';
@@ -128,7 +158,10 @@ const Dia = (() => {
       const novo = comBarra === false
         ? await BD.rpc('dia_resumo')
         : await App.tarefa(() => BD.rpc('dia_resumo'));
-      if (novo) { r = novo; desenha(); }
+      if (novo) {
+        r = novo; desenha();
+        whatsPedir();   // 10/12: lê o WhatsApp de hoje e relê o resumo quando chegar
+      }
     } catch (erro) {
       const c = $('resumo');
       if (c && !r) c.innerHTML = '<p class="sub">' + e(erro.message || String(erro)) + '</p>';
@@ -155,6 +188,7 @@ const Dia = (() => {
         '<div class="tile"><b>' + e(r.iptu || 0) + '</b><span>IPTU</span></div>' +
         '<div class="tile"><input id="lig" type="number" min="0" max="9999" value="' + e(r.ligacoes || 0) + '" ' +
           'title="Digite e saia do campo para salvar"><span>Ligações</span></div>' +
+        '<div class="tile" title="Contatos únicos do dia no WhatsApp (aba Relatórios da planilha do app)"><b>' + e(whatsTxt(r)) + '</b><span>WhatsApp</span></div>' +
       '</div>' +
       '<div class="acs"><button type="button" class="sec" style="flex:0 0 auto" id="resCopia">Copiar resumo</button>' +
         '<span style="flex:1"></span>' +

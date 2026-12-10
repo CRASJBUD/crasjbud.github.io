@@ -1,11 +1,11 @@
 /* =====================================================================================
    dia.css — a tela Dia (Histórico → Dia).
    O cartão "Resumo do dia" é o MESMO do sistema original (aparencia/estilo-atual.css, .tiles
-   e .resT): cinco quadros (Atendimentos, Taps, Visitas, IPTU e Ligações) e, embaixo, "Copiar
+   e .resT): seis quadros (Atendimentos, Taps, Visitas, IPTU, Ligações e, desde 10/12, WhatsApp) e, embaixo, "Copiar
    resumo" à esquerda e "Finalizar dia" em vermelho à direita. Só o .tiles e o .resT foram
    copiados para cá, porque o resto (cartão, .tile, botões, .acs) já vem dos outros CSS.
    ===================================================================================== */
-.resT { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0 10px; }
+.resT { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 10px 0 10px; }
 .resT .tile { cursor: default; }
 .resT .tile:hover { background: #f5f6f9; }
 .resT .tile span { display: block; }
