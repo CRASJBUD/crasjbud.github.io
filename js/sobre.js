@@ -27,6 +27,20 @@ const Sobre = (() => {
     if (!v) throw new Error('Não deu para ler a versão publicada.');
     return v;
   }
+  /** 10/12 (Irving: "a tela não vai para a versão nova"): o GitHub Pages deixa o navegador
+   *  guardar cada arquivo por até 10 min. Um recarregar simples pegava o config.js e os outros
+   *  JS guardados e a tela continuava velha (e o aviso não sumia). Antes de recarregar,
+   *  buscamos de novo, direto da internet, a página e todos os JS e CSS dela: o
+   *  `cache: 'reload'` troca o que estava guardado. Se algum falhar, recarrega mesmo assim. */
+  async function atualizarAgora(b) {
+    if (b) { b.disabled = true; b.textContent = 'Atualizando…'; }
+    const urls = [location.pathname]
+      .concat(Array.from(document.scripts).map(s => s.src))
+      .concat(Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(l => l.href))
+      .filter(u => u && (u.indexOf('/') === 0 || u.indexOf(location.origin) === 0));
+    try { await Promise.all(urls.map(u => fetch(u, { cache: 'reload' }).catch(() => null))); } catch (_) { /* recarrega igual */ }
+    location.reload();
+  }
   async function conferir(caixa) {
     caixa.className = 'msg info';
     caixa.textContent = 'Conferindo…';
@@ -40,7 +54,7 @@ const Sobre = (() => {
         caixa.innerHTML = 'Tem uma versão mais nova da tela (' + e(pub) + '). ' +
           '<button type="button" class="sm" data-recarrega>Atualizar agora</button>';
         // Recarregar não perde rascunho: os rascunhos ficam guardados no navegador.
-        caixa.querySelector('[data-recarrega]').onclick = () => location.reload();
+        caixa.querySelector('[data-recarrega]').onclick = ev => atualizarAgora(ev.target);
       }
     } catch (x) {
       caixa.className = 'msg err';
@@ -66,5 +80,5 @@ const Sobre = (() => {
   // Fora da barra de abas: abre pelo menu da conta (topo.js, #bMenuSobre).
   App.registrar({ id: 'sobre', titulo: 'Sobre o sistema', pode: () => true, abrir: abrir, menu: false });
 
-  return { NOME_VERSAO, abrir, versaoDoTexto };
+  return { NOME_VERSAO, abrir, versaoDoTexto, atualizarAgora };
 })();
