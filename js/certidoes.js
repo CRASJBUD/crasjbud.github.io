@@ -1,28 +1,20 @@
 /* =====================================================================================
-   certidoes.js — PARTE 5c: a tela "Certidões" (gaveta → Histórico → Certidões).
-   É o rCert/cBusca/certNova/entrega do sistema antigo (Index.html antigo, ~1317–1350),
-   com as mesmas três abas e os mesmos textos:
-     • Completar dados — os pedidos sem "de quem", telefone ou cidade;
-     • Aguardando chegada — os que têm "de quem" e ainda não chegaram;
-     • Recebidas / entrega — busca pelo nome de quem a certidão é, e a entrega.
-   O que mudou e por quê (decisão do Irving, registrada no GUIA-PARA-IA):
-     • a aba CERTIDÕES é preenchida NA PLANILHA pela equipe; o banco guarda só o índice para
-       a busca. Até 17/12/2026 a tela só MOSTRAVA o que faltava;
-     • desde 17/12/2026 (sql/45, pedido do Irving: "o cartório entregou um lote e não deu
-       para preencher"): em "Completar dados" o botão ✏️ preenche de quem, telefone e
-       cidade; em "Aguardando chegada" dá para marcar várias de uma vez e lançar a data em
-       que chegaram (coluna G). O ajudante só escreve em célula vazia (ou que ainda tem o
-       valor de antes): se a equipe já escreveu outra coisa na planilha, a planilha vence;
-     • 17/12/2026, 2ª leva (sql/46): duas abas novas.
-         "Chegou do cartório" — busca pelo nome (quem pediu ou de quem), ＋ junta numa lista
-         (a lista fica entre uma busca e outra) e um clique marca todas como chegou;
-         "Contatar" — todas as não entregues, as nunca contatadas primeiro: marca uma ou
-         várias como contatadas (colunas H "nome do contato" e I "contato em");
-     • o que o sistema escreve é o PEDIDO NOVO ("＋ Nova certidão", sem passar pelo
-       atendimento) e a ENTREGA — os dois pelo mesmo aviso do copias_pendentes que o
-       ajudante já copia (aj_copCertidao_/aj_copCertEntrega_). A planilha recebe em até
-       1 minuto, no horário de expediente.
-   A lista nunca abre a aba inteira: a função do banco devolve no máximo 100 (aqui, 60).
+   certidoes.js — a tela "Certidões" (gaveta → Histórico → Certidões).
+   UMA TELA SÓ desde 18/12/2026 (sql/47). Antes eram abas, com listas repetidas; o Irving
+   achou confuso e perguntou "não dá pra ser uma tela única?". Agora:
+     • uma lista das certidões, com a busca pelo nome (quem pediu ou de quem) e filtros;
+     • cada certidão mostra a SITUAÇÃO numa etiqueta, no caminho que ela faz:
+         no cartório → chegou: falta avisar → avisada: falta buscar → entregue;
+     • as ações ficam na própria linha (Chegou, Avisei, Entregar, Completar, WhatsApp);
+     • para um LOTE, marque as caixinhas: aparece a barra com "Chegaram" e "Avisadas". O que
+       foi marcado continua marcado entre uma busca e outra (procura um nome, marca, procura
+       o próximo…), que é como se confere o lote do cartório.
+   A aba CERTIDÕES da planilha continua sendo a fonte: o banco guarda o índice para a busca, e
+   o que se lança aqui vai para a planilha em até 1 minuto, no horário de expediente. O
+   ajudante só escreve em célula vazia (ou que ainda tem o valor de antes): se a equipe já
+   escreveu outra coisa na planilha, a planilha vence.
+     G = chegou · H e I = contato (nome e data) · J e K = entrega · C, D e F = completar.
+   A lista nunca traz a aba inteira: a função do banco devolve no máximo 100.
    ===================================================================================== */
 const Certidoes = (() => {
   const e = App.esc;
@@ -51,272 +43,182 @@ const Certidoes = (() => {
   }
 
   let el = null;
-  let modo = 'faltando';    // 'faltando' | 'aguardando' | 'chegada' | 'contato' | 'entrega'
-  let cesta = [];           // "Chegou do cartório": as certidões juntadas para marcar de uma vez
-  let itens = [];           // o resultado da última busca (para os botões)
-  let trava = 0;            // 90 s, para o clique duplo não lançar duas vezes
+  let filtro = 'todas';
+  let itens = [];            // o resultado da última busca (para os botões das linhas)
+  let conta = {};            // quantas há em cada filtro (respeitando a busca)
+  let total = 0;             // quantas o filtro tem (a lista mostra até 100)
+  let marcadas = new Map();  // id → certidão: a seleção fica entre uma busca e outra
+  let pedido = 0;            // o nº da última busca: uma resposta atrasada não troca a lista
+  let trava = 0;             // 90 s, para o clique duplo não lançar duas vezes
+
+  const FILTROS = [['todas', 'Todas a resolver'], ['dados', 'Falta dados'], ['cartorio', 'No cartório'],
+    ['avisar', 'Chegou: falta avisar'], ['avisada', 'Avisada: falta buscar'], ['encerradas', 'Entregues e Uberlândia']];
 
   // ---------- abrir a tela ----------
   function abrir(elemento) {
     el = elemento;
-    itens = [];
-    cesta = [];
-    modo = 'faltando';
+    itens = []; conta = {}; total = 0;
+    marcadas = new Map();
+    filtro = 'todas';
     el.innerHTML =
       '<div class="card">' +
         '<div class="row" style="align-items:center">' +
           '<h2 style="margin:0;flex:1">Certidões</h2>' +
           '<button type="button" class="ok sm" id="ceNova" title="Lançar um pedido de certidão direto na aba CERTIDÕES, sem passar por um atendimento">＋ Nova certidão</button>' +
         '</div>' +
-        '<div class="chips-f" id="ceAbas"></div>' +
-        '<div class="row">' +
-          '<input id="ceq" style="margin:0;flex:1" placeholder="Buscar" ' +
-            'onkeydown="if(event.key===\'Enter\')document.getElementById(\'ceBusca\').click()">' +
+        '<div class="row" style="margin:10px 0">' +
+          '<input id="ceq" class="cresce" style="margin:0" placeholder="Nome de quem pediu ou de quem é a certidão (vazio = todas)">' +
           '<button type="button" id="ceBusca">Buscar</button>' +
         '</div>' +
-        '<p class="sub" id="ceDica" style="margin:8px 0 0"></p>' +
+        '<div class="chips-f" id="ceFiltros" style="margin-bottom:0"></div>' +
       '</div>' +
+      '<div id="ceBarra"></div>' +
       '<div id="cer"></div>';
-
     $('ceNova').onclick = () => nova();
-    $('ceBusca').onclick = () => busca($('ceBusca'));
-    desenhaAbas();
+    $('ceBusca').onclick = () => busca();
+    $('ceq').addEventListener('keydown', ev => { if (ev.key === 'Enter') busca(); });
+    desenhaFiltros();
     busca();
   }
 
-  function desenhaAbas() {
-    const box = $('ceAbas');
+  function desenhaFiltros() {
+    const box = $('ceFiltros');
     if (!box) return;
-    box.innerHTML = [['faltando', 'Completar dados'], ['aguardando', 'Aguardando chegada'], ['chegada', 'Chegou do cartório'],
-      ['contato', 'Contatar'], ['entrega', 'Recebidas / entrega']]
-      .map(x => '<button type="button" class="sec' + (modo === x[0] ? ' on' : '') + '" data-modo="' + x[0] + '">' + x[1] + '</button>').join('');
-    box.querySelectorAll('[data-modo]').forEach(b => {
-      b.onclick = () => {
-        modo = b.dataset.modo;
-        const q = $('ceq');
-        if (q) q.value = '';
-        desenhaAbas();
-        busca();
-      };
-    });
-    const dica = $('ceDica');
-    if (dica) {
-      dica.textContent = modo === 'faltando'
-        ? 'Pedidos sem "de quem", telefone ou cidade. Clique em ✏️ Completar para preencher (a planilha recebe em até 1 minuto).'
-        : modo === 'chegada'
-          ? 'Digite o nome (de quem pediu ou de quem é a certidão), clique em ＋ para pôr na lista e busque o próximo. No fim, confira a data e clique em "Marcar como chegou".'
-        : modo === 'contato'
-          ? 'Todas as certidões ainda não entregues: as nunca contatadas aparecem primeiro. Ligou ou mandou mensagem? Marque e clique em "Marcar como contatadas" (colunas H e I da aba CERTIDÕES).'
-        : modo === 'aguardando'
-          ? 'Chegou um lote do cartório? Marque as certidões e clique em "Marcar como chegou": a data vai para a coluna G da aba CERTIDÕES. O contato continua na planilha.'
-          : 'Busque pelo nome de quem a certidão é (mínimo 3 letras) e registre a entrega. O sistema grava as colunas J e K da aba CERTIDÕES.';
-    }
-    const q = $('ceq');
-    if (q) {
-      q.placeholder = modo === 'faltando' ? 'Buscar por nome (vazio = todos os pendentes)'
-        : modo === 'aguardando' ? 'Buscar por “de quem” (vazio = todos aguardando)'
-        : modo === 'chegada' ? 'Nome de quem pediu ou de quem é a certidão'
-        : modo === 'contato' ? 'Buscar por nome (vazio = todas as não entregues)'
-          : 'Buscar por “de quem” (nome, mín. 3 letras)';
-    }
+    box.innerHTML = FILTROS.map(x => '<button type="button" class="sec' + (filtro === x[0] ? ' on' : '') + '" data-filtro="' + x[0] + '">' +
+      x[1] + (conta[x[0]] === undefined ? '' : ' (' + Number(conta[x[0]]) + ')') + '</button>').join('');
+    // O texto da busca fica: dá para procurar um nome e ver em que situação ele está.
+    box.querySelectorAll('[data-filtro]').forEach(b => { b.onclick = () => { filtro = b.dataset.filtro; desenhaFiltros(); busca(); }; });
   }
 
   // ---------- buscar ----------
-  async function busca(b) {
+  async function busca() {
     if (!el || !$('cer')) return;
+    const n = ++pedido;
     const q = String((($('ceq') || {}).value) || '').trim();
-    if (modo === 'entrega' && q.replace(/\D/g, '').length < 3 && q.length < 3) {
-      $('cer').innerHTML = '';
-      return App.aviso('Digite pelo menos 3 letras do nome.', 'err');
-    }
-    const r = await App.tarefa(() => BD.rpc('certidoes_listar', {
-      p_modo: modo, p_termo: q, p_limite: modo === 'contato' ? 100 : 60
-    }), '');
-    if (r === undefined) return;
+    const r = await App.tarefa(() => BD.rpc('certidoes_tela', { p_filtro: filtro, p_termo: q, p_limite: 100 }), '');
+    if (r === undefined || n !== pedido) return;
     itens = r.itens || [];
-    desenhaLista(r);
+    conta = r.conta || {};
+    total = Number(r.total) || itens.length;
+    // Uma marcada que mudou de situação (outra pessoa já entregou) sai ou se atualiza.
+    itens.forEach(x => { if (marcadas.has(x.id)) marcar(x, marcavel(x)); });
+    desenhaFiltros();
+    desenhaBarra();
+    desenhaLista();
   }
 
-  function desenhaLista(r) {
+  function desenhaLista() {
     const caixa = $('cer');
     if (!caixa) return;
-    caixa.innerHTML = (modo === 'chegada' ? cestaHtml() : '') + '<div class="card">' +
-      (modo === 'aguardando' ? loteHtml() : '') +
-      (modo === 'contato' ? contatoBarra() : '') +
-      (itens.length ? itens.map(itemHtml).join('') : '<p class="sub">Nada encontrado.</p>') +
-      (r.truncado ? '<p class="sub">Mostrando os ' + itens.length + ' primeiros. Use a busca para achar o resto.</p>' : '') +
+    const pode = itens.filter(marcavel);
+    caixa.innerHTML = '<div class="card">' +
+      (pode.length > 1 ? '<label class="cb" style="margin:0 0 8px"><input type="checkbox" id="ceTodas"> Marcar todas desta lista (' + pode.length + ')</label>' : '') +
+      (itens.length ? itens.map(itemHtml).join('') : '<p class="sub">Nada encontrado neste filtro.' +
+        (Number(conta.encerradas) && filtro !== 'encerradas' ? ' Há ' + Number(conta.encerradas) + ' em "Entregues e Uberlândia".' : '') + '</p>') +
+      (total > itens.length ? '<p class="sub">Mostrando ' + itens.length + ' de ' + total + '. Use a busca ou um filtro para achar o resto.</p>' : '') +
       '</div>';
-    caixa.querySelectorAll('[data-ent]').forEach(x => { x.onclick = () => entregar(Number(x.dataset.ent), x); });
-    caixa.querySelectorAll('[data-comp]').forEach(x => { x.onclick = () => completar(Number(x.dataset.comp)); });
-    if (modo === 'aguardando') ligaLote(caixa);
-    if (modo === 'chegada') ligaCesta(caixa);
-    if (modo === 'contato') ligaContato(caixa);
-  }
-
-  // ---------- "Chegou do cartório": busca pelo nome e junta numa lista ----------
-  function cestaHtml() {
-    if (!cesta.length) return '<div class="card"><p class="sub" style="margin:0">A lista está vazia: busque um nome e clique em ＋.</p></div>';
-    return '<div class="card"><h3 style="margin:0 0 6px">Para marcar como chegou (' + cesta.length + ')</h3>' +
-      cesta.map((x, k) => '<div class="row" style="align-items:center;gap:6px">' +
-        '<span style="flex:1"><b>' + e(x.de_quem || x.quem_pediu) + '</b> <small class="sub">· pedida em ' + e(diaBr(x.dia)) +
-          (x.quem_pediu ? ' por ' + e(x.quem_pediu) : '') + '</small></span>' +
-        '<button type="button" class="lnk sm" data-tira="' + k + '" title="Tirar da lista">✕</button></div>').join('') +
-      '<div class="row" style="align-items:center;gap:8px;margin-top:8px">' +
-        '<label for="ceDiaCh" style="margin:0">Chegaram em</label>' +
-        '<input id="ceDiaCh" type="date" value="' + hojeISO() + '" max="' + hojeISO() + '" style="margin:0;width:auto">' +
-        '<span style="flex:1"></span>' +
-        '<button type="button" class="sec sm" id="ceLimpa">Limpar a lista</button>' +
-        '<button type="button" class="ok sm" id="ceMarcaCesta">Marcar ' + cesta.length + ' como chegou</button>' +
-      '</div></div>';
-  }
-
-  function ligaCesta(caixa) {
-    caixa.querySelectorAll('[data-junta]').forEach(b => {
-      b.onclick = () => {
-        const x = itens[Number(b.dataset.junta)];
-        if (x && !cesta.some(y => y.id === x.id)) cesta.push(x);
-        desenhaLista({ itens: itens, truncado: false });
-        // Volta para a busca: o próximo nome já pode ser digitado.
-        const q = $('ceq');
-        if (q) { q.value = ''; q.focus(); }
-      };
-    });
-    caixa.querySelectorAll('[data-tira]').forEach(b => {
-      b.onclick = () => { cesta.splice(Number(b.dataset.tira), 1); desenhaLista({ itens: itens, truncado: false }); };
-    });
-    const limpa = caixa.querySelector('#ceLimpa');
-    if (limpa) limpa.onclick = () => { cesta = []; desenhaLista({ itens: itens, truncado: false }); };
-    const marca = caixa.querySelector('#ceMarcaCesta');
-    if (marca) {
-      marca.onclick = async () => {
-        const dia = String(((caixa.querySelector('#ceDiaCh') || {}).value) || '') || hojeISO();
-        const ok = await App.confirmar('Marcar ' + cesta.length + ' certidão(ões) como chegou em ' + diaBr(dia) + '?\n' +
-          'A data vai para a coluna G da aba CERTIDÕES (só onde ela estiver vazia).', 'Marcar como chegou');
-        if (!ok) return;
-        const txt = marca.innerHTML;
-        marca.disabled = true; marca.innerHTML = '<span class="spin"></span>Salvando…';
-        try {
-          const r = await BD.rpc('certidao_recebida', { p_ids: cesta.map(x => x.id), p_dia: dia });
-          App.aviso(r.mensagem || 'Certidões marcadas.', r.marcadas ? 'ok' : 'err');
-          cesta = [];
-          busca();
-        } catch (erro) {
-          App.aviso(erro.message || String(erro), 'err');
-          if (marca.isConnected) { marca.disabled = false; marca.innerHTML = txt; }
-        }
+    const liga = (attr, fn) => caixa.querySelectorAll('[data-' + attr + ']').forEach(b => { b.onclick = () => fn(itens[Number(b.dataset[attr])]); });
+    liga('chegou', x => janelaData([x], 'chegou'));
+    liga('avisei', x => janelaData([x], 'avisei'));
+    liga('entrega', entregar);
+    liga('comp', completar);
+    caixa.querySelectorAll('[data-sel]').forEach(c => { c.onchange = () => { marcar(itens[Number(c.dataset.sel)], c.checked); desenhaBarra(); acertaTodas(); }; });
+    const todas = $('ceTodas');
+    if (todas) {
+      todas.onchange = () => {
+        pode.forEach(x => marcar(x, todas.checked));
+        caixa.querySelectorAll('[data-sel]').forEach(c => { c.checked = todas.checked; });
+        desenhaBarra();
       };
     }
+    acertaTodas();
   }
 
-  // ---------- "Contatar": as não entregues, para tentar falar de novo ----------
-  function contatoBarra() {
-    if (!itens.length) return '';
-    return '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
-      '<label style="margin:0"><input type="checkbox" id="ceTodasC"> marcar todas</label>' +
-      '<span style="flex:1"></span>' +
-      '<label for="ceDiaCo" style="margin:0">Contato em</label>' +
-      '<input id="ceDiaCo" type="date" value="' + hojeISO() + '" max="' + hojeISO() + '" style="margin:0;width:auto">' +
-      '<button type="button" class="ok sm" id="ceMarcaCo" disabled>Marcar como contatadas (0)</button>' +
-    '</div>';
+  // ---------- a seleção (o lote) ----------
+  /** Só as abertas entram na seleção: entregue e Uberlândia não têm o que marcar. */
+  const marcavel = x => x.situacao === 'cartorio' || x.situacao === 'avisar' || x.situacao === 'avisada';
+  function marcar(x, sim) { if (sim) marcadas.set(x.id, x); else marcadas.delete(x.id); }
+  function acertaTodas() {
+    const t = $('ceTodas');
+    if (t) t.checked = itens.filter(marcavel).every(x => marcadas.has(x.id));
   }
 
-  function ligaContato(caixa) {
-    const caixas = () => Array.from(caixa.querySelectorAll('[data-co]'));
-    const bot = caixa.querySelector('#ceMarcaCo');
-    if (!bot) return;
-    const conta = () => {
-      const n = caixas().filter(c => c.checked).length;
-      bot.disabled = !n;
-      bot.textContent = 'Marcar como contatadas (' + n + ')';
-    };
-    caixas().forEach(c => { c.onchange = conta; });
-    // Escrever o nome de com quem falou já marca a caixinha (menos um clique).
-    caixa.querySelectorAll('[data-conome]').forEach(i => {
-      i.addEventListener('input', () => {
-        const c = caixa.querySelector('[data-co="' + i.dataset.conome + '"]');
-        if (c && i.value.trim()) { c.checked = true; conta(); }
-      });
+  /** A barra das marcadas: fica presa no alto enquanto a lista rola. */
+  function desenhaBarra() {
+    const b = $('ceBarra');
+    if (!b) return;
+    const l = Array.from(marcadas.values());
+    if (!l.length) { b.innerHTML = ''; b.removeAttribute('style'); return; }
+    const noCart = l.filter(x => x.situacao === 'cartorio');
+    b.style.cssText = 'position:sticky;top:calc(var(--hh,60px) + var(--nh,0px) + 8px);z-index:3';
+    b.innerHTML = '<div class="card" style="padding:12px 16px">' +
+      '<div class="row"><b style="flex:1">' + l.length + (l.length === 1 ? ' marcada' : ' marcadas') + '</b>' +
+        (noCart.length ? '<button type="button" class="ok sm" id="ceLoteCh">📬 Chegaram do cartório (' + noCart.length + ')</button>' : '') +
+        '<button type="button" class="sm" id="ceLoteAv">📞 Avisadas (' + l.length + ')</button>' +
+        '<button type="button" class="sec sm" id="ceLimpa">Desmarcar</button></div>' +
+      // Os nomes aparecem porque a seleção pode ter certidões de outra busca, fora da lista.
+      '<div style="max-height:84px;overflow:auto;margin-top:6px">' + l.map(x =>
+        '<span class="tg az">' + e(x.de_quem || x.quem_pediu) + ' <a href="#" data-tira="' + Number(x.id) + '" title="Desmarcar" style="text-decoration:none">✕</a></span>').join('') + '</div>' +
+      '</div>';
+    if ($('ceLoteCh')) $('ceLoteCh').onclick = () => janelaData(noCart, 'chegou');
+    $('ceLoteAv').onclick = () => janelaData(l, 'avisei');
+    $('ceLimpa').onclick = () => { marcadas.clear(); desenhaBarra(); desenhaLista(); };
+    b.querySelectorAll('[data-tira]').forEach(a => {
+      a.onclick = ev => { ev.preventDefault(); marcadas.delete(Number(a.dataset.tira)); desenhaBarra(); desenhaLista(); };
     });
-    const todas = caixa.querySelector('#ceTodasC');
-    if (todas) todas.onchange = () => { caixas().forEach(c => { c.checked = todas.checked; }); conta(); };
-    bot.onclick = async () => {
-      const marc = caixas().filter(c => c.checked).map(c => Number(c.dataset.co));
-      if (!marc.length) return;
-      const dia = String(((caixa.querySelector('#ceDiaCo') || {}).value) || '') || hojeISO();
-      const lista = marc.map(i => {
-        const inp = caixa.querySelector('[data-conome="' + i + '"]');
-        return { id: itens[i].id, nome: String((inp || {}).value || '').trim() };
-      });
-      const ok = await App.confirmar('Marcar ' + lista.length + ' certidão(ões) como contatada(s) em ' + diaBr(dia) + '?\n' +
-        'Sem nome escrito, o contato fica com o nome de quem pediu. Vai para as colunas H e I da aba CERTIDÕES.', 'Marcar contato');
-      if (!ok) return;
-      const txt = bot.innerHTML;
-      bot.disabled = true; bot.innerHTML = '<span class="spin"></span>Salvando…';
-      try {
-        const r = await BD.rpc('certidao_contato', { p_itens: lista, p_dia: dia });
-        App.aviso(r.mensagem || 'Contatos marcados.', r.marcadas ? 'ok' : 'err');
-        busca();
-      } catch (erro) {
-        App.aviso(erro.message || String(erro), 'err');
-        if (bot.isConnected) { bot.disabled = false; bot.innerHTML = txt; }
-      }
-    };
   }
 
-  // O selo de "já mandei, a planilha ainda não recebeu" (para ninguém lançar de novo).
-  const selEnv = x => x.enviando ? '<span class="tg" title="O ajudante escreve na planilha em até 1 minuto (no horário de expediente)">⏳ indo para a planilha</span>' : '';
-
-  /** Pode marcar como "chegou"? Uberlândia retira no cartório; entregue já passou disso. */
-  const marcavel = x => !(x.uberlandia || x.entrega || x.entregue_para || x.recebimento);
-
-  /** A barra do lote ("Aguardando chegada"): marcar várias e lançar a data em que chegaram. */
-  function loteHtml() {
-    if (!itens.some(marcavel)) return '';
-    return '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
-      '<label style="margin:0"><input type="checkbox" id="ceTodas"> marcar todas</label>' +
-      '<span style="flex:1"></span>' +
-      '<label for="ceDiaRec" style="margin:0">Chegaram em</label>' +
-      '<input id="ceDiaRec" type="date" value="' + hojeISO() + '" max="' + hojeISO() + '" style="margin:0;width:auto">' +
-      '<button type="button" class="ok sm" id="ceMarcar" disabled>Marcar como chegou (0)</button>' +
-    '</div>';
-  }
-
-  function ligaLote(caixa) {
-    const caixas = () => Array.from(caixa.querySelectorAll('[data-lote]'));
-    const bot = caixa.querySelector('#ceMarcar');
-    const todas = caixa.querySelector('#ceTodas');
-    if (!bot) return;
-    const conta = () => {
-      const n = caixas().filter(c => c.checked).length;
-      bot.disabled = !n;
-      bot.textContent = 'Marcar como chegou (' + n + ')';
-    };
-    caixas().forEach(c => { c.onchange = conta; });
-    if (todas) todas.onchange = () => { caixas().forEach(c => { c.checked = todas.checked; }); conta(); };
-    bot.onclick = () => marcarLote(caixas().filter(c => c.checked).map(c => itens[Number(c.dataset.lote)]).filter(Boolean), bot);
-  }
-
-  async function marcarLote(lista, b) {
+  /**
+   * A janela de "Chegou" e de "Avisei", para uma ou para várias: mostra quais são, pede a
+   * data e (no aviso de uma só) com quem falou. Ela já é a confirmação: não pergunta de novo.
+   */
+  function janelaData(lista, tipo) {
+    lista = lista.filter(Boolean);
     if (!lista.length) return;
-    const dia = String((($('ceDiaRec') || {}).value) || '') || hojeISO();
-    const ok = await App.confirmar('Marcar ' + lista.length + ' certidão(ões) como chegou em ' + diaBr(dia) + '?\n' +
-      'A data vai para a coluna G da aba CERTIDÕES (só onde ela estiver vazia).', 'Marcar como chegou');
-    if (!ok) return;
-    const txt = b.innerHTML;
-    b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando…';
-    try {
-      const r = await BD.rpc('certidao_recebida', { p_ids: lista.map(x => x.id), p_dia: dia });
-      App.aviso(r.mensagem || 'Certidões marcadas.', r.marcadas ? 'ok' : 'err');
+    const chegou = tipo === 'chegou', uma = lista.length === 1;
+    const j = App.janela(
+      '<h2>' + (chegou ? '📬 Chegou do cartório' : '📞 Pessoa avisada') + '</h2>' +
+      '<div style="max-height:180px;overflow:auto;margin-bottom:10px">' + lista.map(x => '<div>• <b>' + e(x.de_quem || x.quem_pediu) +
+        '</b> <small class="sub">pedida em ' + e(diaBr(x.dia)) + ' por ' + e(x.quem_pediu) + '</small></div>').join('') + '</div>' +
+      '<label for="cdDia">' + (chegou ? 'Chegou em' : 'Avisada em') + '</label>' +
+      '<input id="cdDia" type="date" value="' + hojeISO() + '" max="' + hojeISO() + '">' +
+      (chegou ? '' : uma
+        ? '<label for="cdNome">Com quem falou</label><input id="cdNome" maxlength="120" placeholder="vazio = ' + e(lista[0].quem_pediu) + '">'
+        : '<p class="sub">O nome do contato fica o de quem pediu cada certidão.</p>') +
+      '<div class="row fim"><button type="button" class="sec" data-n>Cancelar</button>' +
+        '<button type="button" class="ok" data-ok>' + (chegou ? 'Marcar que chegou' : 'Marcar como avisada') + (uma ? '' : ' (' + lista.length + ')') + '</button></div>');
+    const q = s => j.el.querySelector(s);
+    q('[data-n]').onclick = j.fechar;
+    q('[data-ok]').onclick = async () => {
+      const dia = q('#cdDia').value;
+      if (!dia) return App.aviso('Escolha a data.', 'err');
+      const nome = q('#cdNome') ? q('#cdNome').value.trim() : '';
+      const b = q('[data-ok]');
+      b.disabled = true;
+      // O banco aceita até 100 por vez; a seleção (que junta várias buscas) pode passar disso.
+      let feitas = 0, puladas = 0;
+      for (let i = 0; i < lista.length; i += 100) {
+        const parte = lista.slice(i, i + 100);
+        const r = await App.tarefa(() => chegou
+          ? BD.rpc('certidao_recebida', { p_ids: parte.map(x => x.id), p_dia: dia })
+          : BD.rpc('certidao_contato', { p_itens: parte.map(x => ({ id: x.id, nome: nome })), p_dia: dia }), '');
+        if (!r) {   // o erro já apareceu na tela; o que não foi continua marcado
+          if (i) { j.fechar(); busca(); } else b.disabled = false;
+          return;
+        }
+        feitas += Number(r.marcadas) || 0;
+        puladas += parte.length - (Number(r.marcadas) || 0);
+        parte.forEach(x => marcadas.delete(x.id));
+      }
+      j.fechar();
+      App.aviso((feitas === 1 ? '1 certidão marcada' : feitas + ' certidões marcadas') + (chegou ? ' como chegou em ' : ' como avisada em ') + diaBr(dia) + '.' +
+        (puladas ? ' Sem mudança: ' + puladas + ' (já lançada antes ou fora da planilha).' : ''), feitas ? 'ok' : 'err');
       busca();
-    } catch (erro) {
-      App.aviso(erro.message || String(erro), 'err');
-      if (b.isConnected) { b.disabled = false; b.innerHTML = txt; }
-    }
+    };
   }
 
   /** ✏️ Completar dados: de quem, telefone e cidade. Campo vazio = fica como está. */
-  function completar(i) {
-    const x = itens[i];
+  function completar(x) {
     if (!x) return;
     const j = App.janela(
       '<h2>Completar dados</h2>' +
@@ -370,69 +272,36 @@ const Certidoes = (() => {
     return 'ainda não chegou';
   }
 
+  const ETIQ = { cartorio: ['am', '📨 No cartório'], avisar: ['vm', '📬 Chegou: falta avisar'], avisada: ['az', '📞 Avisada: falta buscar'],
+    entregue: ['vd', '✅ Entregue'], uberlandia: ['', 'Uberlândia: retira no cartório'] };
+
+  /** A linha: etiqueta da situação, o que falta, e só as ações que servem para ela. */
   function itemHtml(x, i) {
-    if (modo === 'faltando') {
-      return '<div class="cd" style="padding:12px 14px">' +
-        '<b>' + e(x.quem_pediu || '(sem o nome de quem pediu)') + '</b> ' +
-        '<small class="sub">· pedida em ' + e(diaBr(x.dia)) + '</small>' +
-        '<div class="chips">' + faltando(x).map(f => '<span class="tg am">' + e(f) + '</span>').join('') + selEnv(x) + '</div>' +
-        '<div class="sub">' + [
-          x.de_quem ? 'De quem: ' + e(x.de_quem) : '',
-          x.telefone ? 'Telefone: ' + e(x.telefone) : '',
-          x.cidade ? 'Cidade: ' + e(x.cidade) : ''
-        ].filter(Boolean).join(' · ') + '</div>' +
-        '<div class="acs"><button type="button" class="sec sm" data-comp="' + i + '">✏️ Completar</button></div>' +
-        '</div>';
-    }
-    if (modo === 'chegada') {
-      const na = cesta.some(y => y.id === x.id);
-      return '<div class="cd" style="padding:12px 14px">' +
-        '<b>' + e(x.de_quem || x.quem_pediu) + '</b> ' +
-        '<small class="sub">· pedida em ' + e(diaBr(x.dia)) + (x.quem_pediu ? ' por ' + e(x.quem_pediu) : '') +
-          (x.cidade ? ' · ' + e(x.cidade) : '') + '</small>' +
-        '<div class="chips">' + selEnv(x) + '</div>' +
-        '<div class="acs">' + (na ? '<span class="tg vd">✓ na lista</span>'
-          : '<button type="button" class="ok sm" data-junta="' + i + '">＋ Pôr na lista</button>') + '</div>' +
-        '</div>';
-    }
-    if (modo === 'contato') {
-      const w = waLink(x);
-      const ult = x.contato_em ? 'último contato: ' + diaBr(x.contato_em) + (x.contato ? ' com ' + x.contato : '') : 'nunca contatada';
-      return '<div class="cd" style="padding:12px 14px">' +
-        '<input type="checkbox" data-co="' + i + '" style="width:auto;margin:0 8px 0 0" title="Marcar como contatada">' +
-        '<b>' + e(x.de_quem || x.quem_pediu) + '</b> ' +
-        '<small class="sub">· pedida em ' + e(diaBr(x.dia)) + (x.quem_pediu ? ' por ' + e(x.quem_pediu) : '') +
-          (x.telefone ? ' · ' + e(x.telefone) : '') + '</small>' +
-        '<div class="chips"><span class="tg ' + (x.recebimento ? 'vd' : 'am') + '">' + e(estado(x)) + '</span>' +
-          '<span class="tg' + (x.contato_em ? '' : ' am') + '">' + e(ult) + '</span>' + selEnv(x) + '</div>' +
-        '<div class="row" style="margin-top:6px;align-items:center">' +
-          '<input data-conome="' + i + '" placeholder="Contato com (vazio = ' + e(x.quem_pediu || 'quem pediu') + ')" style="margin:0;flex:1">' +
-          (w ? '<a class="btnL" href="' + e(w) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
-        '</div></div>';
-    }
-    if (modo === 'aguardando') {
-      const w = waLink(x);
-      return '<div class="cd" style="padding:12px 14px">' +
-        (marcavel(x) ? '<input type="checkbox" data-lote="' + i + '" style="width:auto;margin:0 8px 0 0" title="Marcar para lançar a chegada">' : '') +
-        '<b>' + e(x.de_quem || x.quem_pediu) + '</b> ' +
-        '<small class="sub">· pedida em ' + e(diaBr(x.dia)) + (x.quem_pediu ? ' por ' + e(x.quem_pediu) : '') +
-          (x.cidade ? ' · ' + e(x.cidade) : '') + (x.telefone ? ' · ' + e(x.telefone) : '') + '</small>' +
-        '<div class="chips"><span class="tg am">' + e(estado(x)) + '</span>' + selEnv(x) + '</div>' +
-        (w ? '<div class="acs"><a class="btnL" href="' + e(w) + '" target="_blank" rel="noopener">WhatsApp</a></div>' : '') +
-        '</div>';
-    }
-    // Recebidas / entrega
-    const w = waLink(x);
-    return '<div class="cd" style="padding:12px 14px">' +
-      '<b>' + e(x.de_quem || x.quem_pediu) + '</b>' +
-      '<p class="sub" style="margin:2px 0">Pedida em ' + e(diaBr(x.dia)) + (x.quem_pediu ? ' por ' + e(x.quem_pediu) : '') +
-        (x.cidade ? ' · ' + e(x.cidade) : '') + ' · ' + e(estado(x)) + '</p>' +
-      (x.entrega || x.entregue_para
-        ? '<div class="chips"><span class="tg vd">Já entregue: ' + e(diaBr(x.entrega) || '—') + ' — ' + e(x.entregue_para || '—') + '</span></div>'
-        : '<div class="row" style="margin-top:6px"><input data-para="' + i + '" placeholder="Entregue para" style="margin:0;flex:1">' +
-          '<button type="button" class="ok sm" data-ent="' + i + '">Confirmar entrega</button></div>') +
-      (w ? '<div class="acs"><a class="btnL" href="' + e(w) + '" target="_blank" rel="noopener">WhatsApp</a></div>' : '') +
-      '</div>';
+    const s = x.situacao, et = ETIQ[s] || ['', estado(x)];
+    const aberta = marcavel(x), w = aberta ? waLink(x) : '';
+    const hist = [];
+    if (x.recebimento && s !== 'uberlandia') hist.push('chegou em ' + diaBr(x.recebimento));
+    if (x.contato_em && s !== 'uberlandia') hist.push('último contato em ' + diaBr(x.contato_em) + (x.contato ? ' com ' + x.contato : ''));
+    if (s === 'entregue') hist.push('entregue' + (x.entrega ? ' em ' + diaBr(x.entrega) : '') + (x.entregue_para ? ' para ' + x.entregue_para : ''));
+    const bt = (attr, cls, txt) => '<button type="button" class="' + cls + ' sm" data-' + attr + '="' + i + '">' + txt + '</button>';
+    return '<div class="lin" style="align-items:flex-start;flex-wrap:wrap">' +
+      (aberta ? '<input type="checkbox" data-sel="' + i + '"' + (marcadas.has(x.id) ? ' checked' : '') + ' style="width:auto;margin:5px 0 0" aria-label="Marcar esta certidão">' : '') +
+      '<div class="txt" style="min-width:220px">' +
+        '<b>' + e(x.de_quem || '(de quem? falta preencher)') + '</b>' +
+        '<small>Pedida em ' + e(diaBr(x.dia)) + ' por ' + e(x.quem_pediu || '(sem nome)') +
+          (x.cidade ? ' · ' + e(x.cidade) : '') + (x.telefone ? ' · ' + e(x.telefone) : '') +
+          (hist.length ? '<br>' + e(hist.join(' · ')) : '') + '</small>' +
+        '<div style="margin-top:4px"><span class="tg ' + et[0] + '">' + e(et[1]) + '</span>' +
+          (s === 'entregue' ? '' : faltando(x).map(f => '<span class="tg">' + e(f) + '</span>').join('')) +
+          (x.enviando ? '<span class="tg" title="O ajudante escreve na planilha em até 1 minuto (no horário de expediente)">⏳ indo para a planilha</span>' : '') + '</div>' +
+      '</div>' +
+      '<div class="row">' +
+        (s === 'cartorio' ? bt('chegou', 'ok', 'Chegou') : '') +
+        (w ? '<a class="btnL" href="' + e(w) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
+        (aberta ? bt('avisei', 'sec', s === 'avisada' ? 'Avisei de novo' : 'Avisei') : '') +
+        (aberta ? bt('entrega', s === 'cartorio' ? 'sec' : 'ok', 'Entregar') : '') +
+        (s === 'entregue' ? '' : bt('comp', 'sec', '✏️ Completar')) +
+      '</div></div>';
   }
 
   /**
@@ -443,6 +312,8 @@ const Certidoes = (() => {
     const t = String(x.telefone || '').replace('//', '/');
     const n = (t.split('/')[0] || '').replace(/\D/g, '');
     if (!n || n.length < 10) return '';
+    // Ainda no cartório: abre a conversa sem texto (a mensagem pronta diz que ela chegou).
+    if (!x.recebimento) return 'https://web.whatsapp.com/send?phone=55' + n;
     const prim = v => String(v || '').trim().split(/\s+/)[0] || '';
     const a = prim(x.quem_pediu), c = prim(x.de_quem);
     const msg = 'Olá, Sr.(a) ' + a + '! Tudo bem?\n\n' +
@@ -490,36 +361,38 @@ const Certidoes = (() => {
         if (!res) return;
         j.fechar();
         App.aviso(res.mensagem || 'Certidão lançada.', 'ok');
+        busca();
       }, () => { trava = 0; });
     };
     setTimeout(() => { try { j.el.querySelector('#cnNome').focus(); } catch (erro) { } }, 60);
   }
 
   // ---------- registrar a entrega (sem atendimento) ----------
-  async function entregar(i, b) {
-    const x = itens[i];
+  function entregar(x) {
     if (!x) return;
-    const inp = el.querySelector('[data-para="' + i + '"]');
-    const para = String((inp || {}).value || '').trim();
-    if (!para) return App.aviso('Digite para quem a certidão foi entregue.', 'err');
-    const ok = await App.confirmar('Registrar a entrega da certidão de ' + (x.de_quem || x.quem_pediu) +
-      ' para ' + para + ' em ' + hojeBR() + '?', 'Registrar entrega');
-    if (!ok) return;
-    const txt = b ? b.innerHTML : '';
-    if (b) { b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando…'; }
-    try {
-      const r = await BD.rpc('certidao_entrega', { p_certidao_id: x.id, p_entregue_para: para });
+    const j = App.janela(
+      '<h2>Entregar certidão</h2>' +
+      '<p>Certidão de <b>' + e(x.de_quem || x.quem_pediu) + '</b>, pedida em ' + e(diaBr(x.dia)) + ' por ' + e(x.quem_pediu) + '.</p>' +
+      (x.recebimento ? '' : '<p class="sub">⚠️ Ela ainda está como "No cartório". Se chegou, marque "Chegou" antes, para a data ir para a planilha.</p>') +
+      '<label for="cePara">Entregue para</label><input id="cePara" maxlength="120">' +
+      '<p class="sub">A data da entrega é hoje, ' + hojeBR() + '.</p>' +
+      '<div class="row fim"><button type="button" class="sec" data-n>Cancelar</button>' +
+        '<button type="button" class="ok" data-ok>Confirmar entrega</button></div>');
+    const q = s => j.el.querySelector(s);
+    q('[data-n]').onclick = j.fechar;
+    q('[data-ok]').onclick = async () => {
+      const para = q('#cePara').value.trim();
+      if (!para) return App.aviso('Digite para quem a certidão foi entregue.', 'err');
+      const b = q('[data-ok]');
+      b.disabled = true;
+      const r = await App.tarefa(() => BD.rpc('certidao_entrega', { p_certidao_id: x.id, p_entregue_para: para }), '');
+      if (!r) { b.disabled = false; return; }
+      j.fechar();
+      marcadas.delete(x.id);
       App.aviso(r.mensagem || 'Entrega registrada.', 'ok');
-      // O índice do banco só muda quando a cópia escrever na planilha (até 1 minuto). Mostra
-      // na hora o que foi registrado, para não parecer que o clique sumiu.
-      x.entrega = hojeISO();
-      x.entregue_para = para;
-      desenhaLista({ itens: itens, truncado: false });
-    } catch (erro) {
-      App.aviso(erro.message || String(erro), 'err');
-    } finally {
-      if (b && b.isConnected) { b.disabled = false; b.innerHTML = txt; }
-    }
+      busca();
+    };
+    setTimeout(() => { try { q('#cePara').focus(); } catch (erro) { } }, 60);
   }
 
   // menu: false = fora da barra de abas; abre pela gaveta → Histórico → Certidões.

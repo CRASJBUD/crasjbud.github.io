@@ -115,7 +115,7 @@ const Fila = (() => {
     ['dia', 'Dia', 'Resumo · Finalizar o dia', 'Dia', 'hist'],
     // 05/12 (Irving): "Atendimentos" virou "Histórico" (visitas e DSF direto se lançam aqui).
     ['atendimentos', 'Histórico', 'Visitas · DSF', 'Hist.', 'hist'],
-    ['certidoes', 'Certidões', 'Pedidos · chegada · entrega', 'Cert.', 'cert'],
+    ['certidoes', 'Certidões', 'Pedidos · chegada · aviso · entrega', 'Cert.', 'cert'],
     // O DSF concluído/situação saiu daqui: agora fica em Acompanhamento (só técnicos).
     ['icom', 'ICOM', 'Ligações em Libras do mês', 'ICOM', 'phone'],
     // 06/12 (Irving): a aba Legado procura no histórico antigo (planilha anterior).
