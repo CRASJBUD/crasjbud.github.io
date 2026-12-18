@@ -5,7 +5,7 @@
      • uma lista das certidões, com a busca pelo nome (quem pediu ou de quem) e filtros;
      • cada certidão mostra a SITUAÇÃO numa etiqueta, no caminho que ela faz:
          no cartório → chegou: falta avisar → avisada: falta buscar → entregue;
-     • as ações ficam na própria linha (Chegou, Avisei, Entregar, Completar, WhatsApp);
+     • as ações ficam na própria linha (CHEGOU, AVISADO, ENTREGAR, COMPLETAR, WHATSAPP);
      • para um LOTE, marque as caixinhas: aparece a barra com "Chegaram" e "Avisadas". O que
        foi marcado continua marcado entre uma busca e outra (procura um nome, marca, procura
        o próximo…), que é como se confere o lote do cartório.
@@ -51,8 +51,9 @@ const Certidoes = (() => {
   let pedido = 0;            // o nº da última busca: uma resposta atrasada não troca a lista
   let trava = 0;             // 90 s, para o clique duplo não lançar duas vezes
 
-  const FILTROS = [['todas', 'Todas a resolver'], ['dados', 'Falta dados'], ['cartorio', 'No cartório'],
-    ['avisar', 'Chegou: falta avisar'], ['avisada', 'Avisada: falta buscar'], ['encerradas', 'Entregues e Uberlândia']];
+  // Filtros, etiquetas e botões da lista em MAIÚSCULAS: o Irving pediu para padronizar (18/12).
+  const FILTROS = [['todas', 'TODAS A RESOLVER'], ['dados', 'FALTA DADOS'], ['cartorio', 'NO CARTÓRIO'],
+    ['avisar', 'CHEGOU FALTA AVISO'], ['avisada', 'AVISADA FALTA BUSCAR'], ['encerradas', 'ENTREGUES E UBERLÂNDIA']];
 
   // ---------- abrir a tela ----------
   function abrir(elemento) {
@@ -64,11 +65,11 @@ const Certidoes = (() => {
       '<div class="card">' +
         '<div class="row" style="align-items:center">' +
           '<h2 style="margin:0;flex:1">Certidões</h2>' +
-          '<button type="button" class="ok sm" id="ceNova" title="Lançar um pedido de certidão direto na aba CERTIDÕES, sem passar por um atendimento">＋ Nova certidão</button>' +
+          '<button type="button" class="ok sm" id="ceNova" title="Lançar um pedido de certidão direto na aba CERTIDÕES, sem passar por um atendimento">＋ NOVA CERTIDÃO</button>' +
         '</div>' +
         '<div class="row" style="margin:10px 0">' +
           '<input id="ceq" class="cresce" style="margin:0" placeholder="Nome de quem pediu ou de quem é a certidão (vazio = todas)">' +
-          '<button type="button" id="ceBusca">Buscar</button>' +
+          '<button type="button" id="ceBusca">BUSCAR</button>' +
         '</div>' +
         '<div class="chips-f" id="ceFiltros" style="margin-bottom:0"></div>' +
       '</div>' +
@@ -114,7 +115,7 @@ const Certidoes = (() => {
     caixa.innerHTML = '<div class="card">' +
       (pode.length > 1 ? '<label class="cb" style="margin:0 0 8px"><input type="checkbox" id="ceTodas"> Marcar todas desta lista (' + pode.length + ')</label>' : '') +
       (itens.length ? itens.map(itemHtml).join('') : '<p class="sub">Nada encontrado neste filtro.' +
-        (Number(conta.encerradas) && filtro !== 'encerradas' ? ' Há ' + Number(conta.encerradas) + ' em "Entregues e Uberlândia".' : '') + '</p>') +
+        (Number(conta.encerradas) && filtro !== 'encerradas' ? ' Há ' + Number(conta.encerradas) + ' em "ENTREGUES E UBERLÂNDIA".' : '') + '</p>') +
       (total > itens.length ? '<p class="sub">Mostrando ' + itens.length + ' de ' + total + '. Use a busca ou um filtro para achar o resto.</p>' : '') +
       '</div>';
     const liga = (attr, fn) => caixa.querySelectorAll('[data-' + attr + ']').forEach(b => { b.onclick = () => fn(itens[Number(b.dataset[attr])]); });
@@ -153,9 +154,9 @@ const Certidoes = (() => {
     b.style.cssText = 'position:sticky;top:calc(var(--hh,60px) + var(--nh,0px) + 8px);z-index:3';
     b.innerHTML = '<div class="card" style="padding:12px 16px">' +
       '<div class="row"><b style="flex:1">' + l.length + (l.length === 1 ? ' marcada' : ' marcadas') + '</b>' +
-        (noCart.length ? '<button type="button" class="ok sm" id="ceLoteCh">📬 Chegaram do cartório (' + noCart.length + ')</button>' : '') +
-        '<button type="button" class="sm" id="ceLoteAv">📞 Avisadas (' + l.length + ')</button>' +
-        '<button type="button" class="sec sm" id="ceLimpa">Desmarcar</button></div>' +
+        (noCart.length ? '<button type="button" class="ok sm" id="ceLoteCh">📬 CHEGARAM DO CARTÓRIO (' + noCart.length + ')</button>' : '') +
+        '<button type="button" class="sm" id="ceLoteAv">📞 AVISADAS (' + l.length + ')</button>' +
+        '<button type="button" class="sec sm" id="ceLimpa">DESMARCAR</button></div>' +
       // Os nomes aparecem porque a seleção pode ter certidões de outra busca, fora da lista.
       '<div style="max-height:84px;overflow:auto;margin-top:6px">' + l.map(x =>
         '<span class="tg az">' + e(x.de_quem || x.quem_pediu) + ' <a href="#" data-tira="' + Number(x.id) + '" title="Desmarcar" style="text-decoration:none">✕</a></span>').join('') + '</div>' +
@@ -169,7 +170,7 @@ const Certidoes = (() => {
   }
 
   /**
-   * A janela de "Chegou" e de "Avisei", para uma ou para várias: mostra quais são, pede a
+   * A janela de "Chegou" e de "AVISADO", para uma ou para várias: mostra quais são, pede a
    * data e (no aviso de uma só) com quem falou. Ela já é a confirmação: não pergunta de novo.
    */
   function janelaData(lista, tipo) {
@@ -272,8 +273,8 @@ const Certidoes = (() => {
     return 'ainda não chegou';
   }
 
-  const ETIQ = { cartorio: ['am', '📨 No cartório'], avisar: ['vm', '📬 Chegou: falta avisar'], avisada: ['az', '📞 Avisada: falta buscar'],
-    entregue: ['vd', '✅ Entregue'], uberlandia: ['', 'Uberlândia: retira no cartório'] };
+  const ETIQ = { cartorio: ['am', '📨 NO CARTÓRIO'], avisar: ['vm', '📬 CHEGOU FALTA AVISO'], avisada: ['az', '📞 AVISADA FALTA BUSCAR'],
+    entregue: ['vd', '✅ ENTREGUE'], uberlandia: ['', 'UBERLÂNDIA RETIRA NO CARTÓRIO'] };
 
   /** A linha: etiqueta da situação, o que falta, e só as ações que servem para ela. */
   function itemHtml(x, i) {
@@ -292,15 +293,15 @@ const Certidoes = (() => {
           (x.cidade ? ' · ' + e(x.cidade) : '') + (x.telefone ? ' · ' + e(x.telefone) : '') +
           (hist.length ? '<br>' + e(hist.join(' · ')) : '') + '</small>' +
         '<div style="margin-top:4px"><span class="tg ' + et[0] + '">' + e(et[1]) + '</span>' +
-          (s === 'entregue' ? '' : faltando(x).map(f => '<span class="tg">' + e(f) + '</span>').join('')) +
-          (x.enviando ? '<span class="tg" title="O ajudante escreve na planilha em até 1 minuto (no horário de expediente)">⏳ indo para a planilha</span>' : '') + '</div>' +
+          (s === 'entregue' ? '' : faltando(x).map(f => '<span class="tg">' + e(f.toUpperCase()) + '</span>').join('')) +
+          (x.enviando ? '<span class="tg" title="O ajudante escreve na planilha em até 1 minuto (no horário de expediente)">⏳ INDO PARA A PLANILHA</span>' : '') + '</div>' +
       '</div>' +
       '<div class="row">' +
-        (s === 'cartorio' ? bt('chegou', 'ok', 'Chegou') : '') +
-        (w ? '<a class="btnL" href="' + e(w) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
-        (aberta ? bt('avisei', 'sec', s === 'avisada' ? 'Avisei de novo' : 'Avisei') : '') +
-        (aberta ? bt('entrega', s === 'cartorio' ? 'sec' : 'ok', 'Entregar') : '') +
-        (s === 'entregue' ? '' : bt('comp', 'sec', '✏️ Completar')) +
+        (s === 'cartorio' ? bt('chegou', 'ok', 'CHEGOU') : '') +
+        (w ? '<a class="btnL" href="' + e(w) + '" target="_blank" rel="noopener">WHATSAPP</a>' : '') +
+        (aberta ? bt('avisei', 'sec', s === 'avisada' ? 'AVISADO NOVAMENTE' : 'AVISADO') : '') +
+        (aberta ? bt('entrega', s === 'cartorio' ? 'sec' : 'ok', 'ENTREGAR') : '') +
+        (s === 'entregue' ? '' : bt('comp', 'sec', '✏️ COMPLETAR')) +
       '</div></div>';
   }
 
@@ -373,7 +374,7 @@ const Certidoes = (() => {
     const j = App.janela(
       '<h2>Entregar certidão</h2>' +
       '<p>Certidão de <b>' + e(x.de_quem || x.quem_pediu) + '</b>, pedida em ' + e(diaBr(x.dia)) + ' por ' + e(x.quem_pediu) + '.</p>' +
-      (x.recebimento ? '' : '<p class="sub">⚠️ Ela ainda está como "No cartório". Se chegou, marque "Chegou" antes, para a data ir para a planilha.</p>') +
+      (x.recebimento ? '' : '<p class="sub">⚠️ Ela ainda está como "NO CARTÓRIO". Se chegou, marque "CHEGOU" antes, para a data ir para a planilha.</p>') +
       '<label for="cePara">Entregue para</label><input id="cePara" maxlength="120">' +
       '<p class="sub">A data da entrega é hoje, ' + hojeBR() + '.</p>' +
       '<div class="row fim"><button type="button" class="sec" data-n>Cancelar</button>' +
