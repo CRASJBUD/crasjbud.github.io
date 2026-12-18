@@ -67,6 +67,29 @@ const Suas = (() => {
     return dd + '/' + mm + '/' + d.getFullYear();
   }
 
+  /** Data completa dd/mm/aaaa (e que existe no calendário)? O mesmo dataOk do unipessoal.js. */
+  function dataOk(v) {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v == null ? '' : v).trim());
+    if (!m) return false;
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    return d.getFullYear() === Number(m[3]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[1]);
+  }
+
+  /**
+   * Junta a data 2 (b) no que já está na abertura (a), sem repetir — a mesma ideia do
+   * junta() da visita do Unipessoal: b vazio = fica a; a vazio = b; b já está lá = fica a;
+   * senão "a // b". As datas antigas da planilha às vezes usam " e " ou ",": também contam
+   * como separador na hora de ver se a data já está lá. (O banco faz a mesma conta no
+   * suas_junta_datas_, para a reabertura automática.)
+   */
+  function juntaDatas(a, b) {
+    a = String(a == null ? '' : a).trim(); b = String(b == null ? '' : b).trim();
+    if (!b) return a;
+    if (!a) return b;
+    if (a.split(/\s*(?:\/\/|\n|,|\s+[eE]\s+)\s*/).some(p => p.trim() === b)) return a;
+    return a + ' // ' + b;
+  }
+
   /** Um status marcado como checado? (a coluna Q é "SIM" ou vazio, como no antigo). */
   function checado(v) { return /^S/i.test(String(v == null ? '' : v).trim()); }
 
@@ -411,7 +434,17 @@ const Suas = (() => {
             '<input id="suF_cpf" value="' + e(idt.num) + '" inputmode="numeric" maxlength="14">' +
           '</div></div>' +
         '</div>' +
-        '<div class="g3">' + data('entrada') + data('abertura') + data('encerramento') + '</div>' +
+        // Abertura / reabertura com 2 datas, como a visita do Unipessoal (17/12/2026): a
+        // "Data 1" é o que já está gravado (texto livre, pode ter mais de uma data) e a
+        // "Data 2" é a reabertura nova, que entra junto ("data 1 // data 2"), nunca por cima.
+        '<div class="g2">' + data('entrada') + data('encerramento') + '</div>' +
+        '<div class="g2">' +
+          '<div><label for="suF_abertura">Abertura / reabertura <small>(data 1, já gravada)</small></label>' +
+            '<input id="suF_abertura" value="' + e(x.abertura || '') + '"' + (novo ? ' inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"' : '') + '></div>' +
+          '<div><label for="suF_abertura2">Reabertura <small>(data 2)</small></label>' +
+            '<input id="suF_abertura2" value="" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"></div>' +
+        '</div>' +
+        '<p class="sub" id="suReab" style="margin:0 0 6px;display:none">Voltou de DESLIGADO para ATIVO: a data de hoje foi sugerida como reabertura (dá para trocar). A abertura antiga fica.</p>' +
         '<div class="g2">' + comLista('tecnico', ROT.tecnico) + comLista('orgao', ROT.orgao) + '</div>' +
         '<div><label>' + e(ROT.oficio) + '</label><input id="suF_oficio" value="' + e(x.oficio || '') + '"></div>' +
         '<div class="ftit">Formulário 2 - CRAS (RMA)</div>' +
@@ -447,7 +480,7 @@ const Suas = (() => {
     cpf.addEventListener('input', arruma);
 
     // As datas: a máscara dd/mm/aaaa.
-    ['entrada', 'abertura', 'encerramento'].forEach(k => {
+    ['entrada', 'encerramento', 'abertura2'].concat(novo ? ['abertura'] : []).forEach(k => {
       const i = q('#suF_' + k);
       if (!i) return;
       i.addEventListener('input', () => { const v = maskData(i.value); if (i.value !== v) i.value = v; });
@@ -464,6 +497,20 @@ const Suas = (() => {
       });
     });
 
+    // DESLIGADO → ATIVO: sugere a data de hoje como reabertura (data 2). O banco faz o mesmo
+    // se ninguém escrever nada, mas aqui o técnico vê e pode trocar pela data certa.
+    const st = q('#suF_status');
+    const antes = String(x.status || '').trim().toUpperCase();
+    if (st && !novo && /^DESLIG/.test(antes)) {
+      st.addEventListener('change', () => {
+        const ativo = String(st.value || '').trim().toUpperCase() === 'ATIVO';
+        const d2 = q('#suF_abertura2');
+        if (ativo && !d2.value) d2.value = hojeBr();
+        if (!ativo && d2.value === hojeBr()) d2.value = '';
+        q('#suReab').style.display = ativo ? '' : 'none';
+      });
+    }
+
     q('#suSalvar').onclick = () => salvar(j, q('#suSalvar'), item);
   }
 
@@ -478,7 +525,7 @@ const Suas = (() => {
       cpf: q('#suF_cpf').value,
       status: q('#suF_status').value,
       entrada: q('#suF_entrada').value,
-      abertura: q('#suF_abertura').value,
+      abertura: juntaDatas(q('#suF_abertura').value, q('#suF_abertura2').value),
       encerramento: q('#suF_encerramento').value,
       tecnico: q('#suF_tecnico').value,
       orgao: q('#suF_orgao').value,
@@ -489,6 +536,8 @@ const Suas = (() => {
       obs: q('#suF_obs').value
     };
     if (!String(vals.nome || '').trim()) return App.aviso('Preencha o nome do responsável familiar.', 'err');
+    const d2 = String(q('#suF_abertura2').value || '').trim();
+    if (d2 && !dataOk(d2)) return App.aviso('Data 2 da reabertura inválida (use dd/mm/aaaa).', 'err');
 
     const txt = b.innerHTML;
     b.disabled = true;
@@ -514,5 +563,5 @@ const Suas = (() => {
   // Só técnico (no antigo: S.ctx.tec). O banco confere de novo em cada função.
   Acomp.registrar({ id: 'suas', titulo: 'SUAS', pode: u => !!(u && u.tec), abrir: abrir });
 
-  return { ident, maskCpf, maskData, codigos, proximo, hojeBr, checado, resumoMx };
+  return { ident, maskCpf, maskData, codigos, proximo, hojeBr, checado, resumoMx, dataOk, juntaDatas };
 })();
